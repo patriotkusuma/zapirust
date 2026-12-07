@@ -22,75 +22,123 @@
             </span>
           </div>
         </div>
-        <div class="header-actions">
-          <button id="contacts-btn" class="icon-btn" title="Session Contacts">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <div class="header-actions menu-anchor">
+          <button id="new-chat-btn" class="icon-btn" title="New chat or group (Ctrl+N)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           </button>
-          <button id="new-chat-btn" class="icon-btn" title="New chat">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="12" y1="7" x2="12" y2="13"/><line x1="9" y1="10" x2="15" y2="10"/></svg>
+          <button id="sidebar-menu-btn" class="icon-btn" title="Menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
           </button>
-          <button id="theme-btn" class="icon-btn" title="Toggle Dark/Light theme">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-          </button>
-          <button id="pin-lock-btn" class="icon-btn" title="App Lock PIN">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          </button>
-          <button id="logout-btn" class="icon-btn danger" title="Logout & unlink device">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-          </button>
+          <div id="sidebar-menu-popover" class="dropdown-menu hidden">
+            <button id="menu-contacts-btn" type="button" class="dropdown-item" data-i18n="menu.contacts">Contacts &amp; Lookup</button>
+            <button id="menu-starred-btn" type="button" class="dropdown-item" data-i18n="menu.starred">Starred Messages</button>
+            <button id="menu-communities-btn" type="button" class="dropdown-item" data-i18n="menu.communities">Communities</button>
+            <button id="menu-channels-btn" type="button" class="dropdown-item" data-i18n="menu.channels">Channels (Join / Create)</button>
+            <button id="menu-business-btn" type="button" class="dropdown-item" data-i18n="menu.business">Business &amp; Catalog</button>
+            <button id="menu-labels-btn" type="button" class="dropdown-item" data-i18n="menu.labels">Business Labels</button>
+            <button id="menu-qr-mgr-btn" type="button" class="dropdown-item" data-i18n="menu.quickReplies">Quick Replies (/)</button>
+            <div class="dropdown-sep"></div>
+            <button id="menu-shortcuts-btn" type="button" class="dropdown-item" data-i18n="menu.shortcuts">Keyboard Shortcuts (Ctrl+/)</button>
+            <button id="menu-theme-btn" type="button" class="dropdown-item" data-i18n="menu.cycleTheme">Next ZapiRust Theme</button>
+            <button id="menu-pin-lock-btn" type="button" class="dropdown-item" data-i18n="menu.appLock">App Lock PIN</button>
+            <button id="menu-settings-btn" type="button" class="dropdown-item" data-i18n="menu.settings">Settings</button>
+            <div class="dropdown-sep"></div>
+            <button id="menu-logout-btn" type="button" class="dropdown-item danger" data-i18n="menu.logout">Logout &amp; Unlink</button>
+          </div>
         </div>
       </header>
 
       <div class="search-box">
         <div class="search-wrap">
           <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input id="search-input" type="search" placeholder="Search chats or messages..." autocomplete="off" />
+          <input id="search-input" type="search" data-i18n-placeholder="search.placeholder" placeholder="Search chats or messages..." autocomplete="off" />
         </div>
       </div>
 
       <div id="nav-tabs" class="nav-tabs">
-        <button type="button" class="nav-tab active" data-tab="chats">Chats</button>
-        <button type="button" class="nav-tab" data-tab="archived">Archived</button>
-        <button type="button" class="nav-tab" data-tab="status">Status</button>
-        <button type="button" class="nav-tab" data-tab="channels">Channels</button>
-        <button type="button" class="nav-tab" data-tab="calls">Calls</button>
+        <button type="button" class="nav-tab active" data-tab="chats" data-i18n="tab.chats">Chats</button>
+        <button type="button" class="nav-tab" data-tab="status" data-i18n="tab.status">Status</button>
+        <button type="button" class="nav-tab" data-tab="channels" data-i18n="tab.channels">Channels</button>
+        <button type="button" class="nav-tab" data-tab="calls" data-i18n="tab.calls">Calls</button>
       </div>
 
       <div id="chat-list" class="chat-list"></div>
     </aside>
 
     <main class="main-pane">
+      <div id="conn-banner" class="conn-banner hidden"></div>
       <div id="empty-state" class="empty-state">
         <img src="logo.svg" class="empty-logo" alt="ZapiRust" />
         <h2>ZapiRust</h2>
-        <p id="empty-desc">Fast, native multi-account WhatsApp client. Select a conversation or start a new chat.</p>
-        <button id="empty-link-btn" type="button" class="btn-primary hidden" style="margin-top:14px">Scan QR Code to Link Device</button>
+        <p id="empty-desc" data-i18n="empty.connected">Fast, native multi-account WhatsApp client. Select a conversation or start a new chat.</p>
+        <button id="empty-link-btn" type="button" class="btn-primary hidden" style="margin-top:14px" data-i18n="empty.qrBtn">Scan QR Code to Link Device</button>
       </div>
+
+      <section id="status-main-pane" class="status-main-pane hidden">
+        <div class="status-main-card">
+          <div class="status-main-head">
+            <div>
+              <h2 data-i18n="status.title">Status Updates</h2>
+              <p class="settings-muted" data-i18n="status.subtitle">Share text, photos, or videos with your WhatsApp contacts for 24 hours.</p>
+            </div>
+            <button id="status-main-post-btn" type="button" class="btn-primary btn-xs" data-i18n="status.postBtn">Post Update</button>
+          </div>
+          <div id="status-main-my-list" class="status-main-section"></div>
+          <div id="status-main-recent-grid" class="status-main-section"></div>
+        </div>
+      </section>
 
       <section id="chat-view" class="chat-view hidden">
         <header class="chat-header">
-          <div class="avatar" id="active-avatar">?</div>
-          <div class="chat-meta">
+          <div class="avatar" id="active-avatar" style="cursor:pointer" title="Chat / Group info">?</div>
+          <div class="chat-meta" id="chat-meta-btn" style="cursor:pointer" title="Chat / Group info">
             <div class="chat-title" id="active-name"></div>
             <div class="chat-sub" id="active-jid"></div>
           </div>
-          <div class="header-actions" style="margin-left:auto">
-            <button id="chat-sync-btn" class="icon-btn" title="Sync older messages from phone">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <div class="header-actions menu-anchor" style="margin-left:auto">
+            <button id="chat-info-btn" class="icon-btn" title="Chat / Group info &amp; media">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
             </button>
-            <button id="chat-pin-btn" class="icon-btn" title="Pin / Unpin chat">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+            <button id="chat-menu-btn" class="icon-btn" title="Chat options">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
             </button>
-            <button id="chat-archive-btn" class="icon-btn" title="Archive / Unarchive chat">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
-            </button>
-            <button id="chat-mute-btn" class="icon-btn" title="Mute / Unmute notifications">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-            </button>
+            <div id="chat-menu-popover" class="dropdown-menu hidden">
+              <button id="menu-chat-find" type="button" class="dropdown-item" data-i18n="chatMenu.find">Find in Chat (Ctrl+F)</button>
+              <button id="menu-chat-sync" type="button" class="dropdown-item" data-i18n="chatMenu.sync">Sync Older Messages</button>
+              <button id="menu-chat-pin" type="button" class="dropdown-item" data-i18n="chatMenu.pin">Pin Chat</button>
+              <button id="menu-chat-mute" type="button" class="dropdown-item" data-i18n="chatMenu.mute">Mute Notifications</button>
+              <button id="menu-chat-archive" type="button" class="dropdown-item" data-i18n="chatMenu.archive">Archive Chat</button>
+              <button id="menu-chat-lock" type="button" class="dropdown-item" data-i18n="chatMenu.lock">Lock Chat</button>
+              <button id="menu-chat-labels" type="button" class="dropdown-item" data-i18n="chatMenu.labels">Chat Labels...</button>
+              <div class="dropdown-sep"></div>
+              <button id="menu-export-txt" type="button" class="dropdown-item" data-i18n="chatMenu.exportTxt">Export Chat (.txt)</button>
+              <button id="menu-export-json" type="button" class="dropdown-item" data-i18n="chatMenu.exportJson">Export Chat (.json)</button>
+              <button id="menu-clear-chat" type="button" class="dropdown-item" data-i18n="chatMenu.clear">Clear Chat Messages</button>
+              <button id="menu-delete-chat" type="button" class="dropdown-item danger" data-i18n="chatMenu.delete">Delete Chat</button>
+            </div>
           </div>
         </header>
 
+        <div id="inchat-find-bar" class="inchat-find-bar hidden">
+          <input id="inchat-find-input" type="search" placeholder="Find in this conversation..." />
+          <span id="inchat-find-count" class="settings-muted">0 / 0</span>
+          <button id="inchat-find-prev" type="button" class="icon-btn" title="Previous match">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+          </button>
+          <button id="inchat-find-next" type="button" class="icon-btn" title="Next match">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <button id="inchat-find-close" type="button" class="icon-btn" title="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div id="pinned-msg-bar" class="pinned-msg-bar hidden"></div>
+
         <div id="message-list" class="message-list"></div>
+        <button id="scroll-bottom-btn" type="button" class="scroll-bottom-btn hidden" title="Scroll to latest">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
 
         <div id="drop-overlay" class="drop-overlay hidden">
           <div class="drop-box">
@@ -121,23 +169,87 @@
           </button>
         </div>
 
-        <form id="composer" class="composer">
-          <input id="file-input" type="file" multiple class="hidden" />
-          <div class="composer-tools">
-            <button id="attach-btn" type="button" class="icon-btn" title="Send image, video, or file">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-            </button>
-            <button id="mic-btn" type="button" class="icon-btn" title="Record voice note">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-            </button>
-            <button id="loc-btn" type="button" class="icon-btn" title="Send location">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-            </button>
-            <button id="poll-btn" type="button" class="icon-btn" title="Create poll">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <div id="picker-popover" class="picker-popover hidden">
+          <div class="picker-tabs">
+            <button type="button" class="picker-tab active" data-ptab="emoji">Emoji</button>
+            <button type="button" class="picker-tab" data-ptab="gif">GIF</button>
+            <button type="button" class="picker-tab" data-ptab="sticker">Stickers</button>
+            <button id="picker-close" type="button" class="icon-btn" style="margin-left:auto" title="Close">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </div>
-          <textarea id="msg-input" rows="1" placeholder="Write a message... (*bold*, _italic_, ~strike~)"></textarea>
+          <div id="picker-emoji-pane" class="picker-pane">
+            <input id="emoji-search" type="search" class="picker-search" placeholder="Search emoji..." />
+            <div id="emoji-grid" class="emoji-grid"></div>
+          </div>
+          <div id="picker-gif-pane" class="picker-pane hidden">
+            <div class="picker-toolbar">
+              <input id="gif-search" type="search" class="picker-search" placeholder="Search GIFs (set Tenor key in Settings) or upload..." />
+              <button id="gif-upload-btn" type="button" class="btn-secondary btn-xs">+ GIF/MP4</button>
+              <input id="gif-file-input" type="file" accept="image/gif,video/mp4,video/webm" class="hidden" />
+            </div>
+            <div id="gif-grid" class="media-picker-grid"></div>
+          </div>
+          <div id="picker-sticker-pane" class="picker-pane hidden">
+            <div class="picker-toolbar">
+              <span class="picker-hint">Phone synced &amp; custom stickers</span>
+              <button id="sticker-sync-btn" type="button" class="btn-secondary btn-xs">Sync Phone</button>
+              <button id="sticker-upload-btn" type="button" class="btn-secondary btn-xs">+ Add</button>
+              <input id="sticker-file-input" type="file" accept="image/webp,image/png,image/jpeg" class="hidden" />
+            </div>
+            <div id="sticker-grid" class="media-picker-grid"></div>
+          </div>
+        </div>
+
+        <div id="vn-bar" class="vn-bar hidden">
+          <button id="vn-cancel" type="button" class="icon-btn danger" title="Discard voice note">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          </button>
+          <span class="vn-dot"></span>
+          <span id="vn-timer" class="vn-timer">0:00</span>
+          <div class="vn-wave">Recording voice note...</div>
+          <button id="vn-pause" type="button" class="btn-secondary btn-xs">Pause</button>
+          <button id="vn-send" type="button" class="btn-primary btn-xs">Send</button>
+        </div>
+
+        <div id="composer-suggest" class="composer-suggest hidden"></div>
+
+        <form id="composer" class="composer">
+          <input id="file-input" type="file" multiple class="hidden" />
+          <div class="composer-tools menu-anchor">
+            <button id="emoji-btn" type="button" class="icon-btn" title="Emoji, GIF &amp; Stickers">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+            </button>
+            <button id="attach-menu-btn" type="button" class="icon-btn" title="Attach media, poll, location...">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <div id="attach-popover" class="dropdown-menu attach-popover hidden">
+              <button id="att-file-btn" type="button" class="dropdown-item svg-menu-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                <span>Photo, Video or Document</span>
+              </button>
+              <button id="att-ptv-btn" type="button" class="dropdown-item svg-menu-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+                <span>Video Note</span>
+              </button>
+              <button id="att-loc-btn" type="button" class="dropdown-item svg-menu-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                <span>Share Location</span>
+              </button>
+              <button id="att-poll-btn" type="button" class="dropdown-item svg-menu-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                <span>Create Poll</span>
+              </button>
+              <button id="att-qr-btn" type="button" class="dropdown-item svg-menu-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <span>Quick Replies (/)</span>
+              </button>
+            </div>
+          </div>
+          <textarea id="msg-input" rows="1" data-i18n-placeholder="composer.placeholder" placeholder="Message... (*bold*, / quick reply, @ mention)"></textarea>
+          <button id="mic-btn" type="button" class="icon-btn" title="Record voice note">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          </button>
           <button type="submit" class="send-btn" title="Send message">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
           </button>
@@ -151,7 +263,15 @@
       <h3>Link WhatsApp Device</h3>
       <p>Open WhatsApp on your phone &gt; Linked Devices &gt; Link a Device</p>
       <div id="qr-container" class="qr-container"></div>
-      <div class="modal-actions" style="justify-content:center; margin-top:14px">
+      <div class="pair-code-box">
+        <div class="settings-muted" style="margin-bottom:6px">Or link with phone number:</div>
+        <div class="settings-row">
+          <input id="pair-phone-input" type="text" placeholder="6281234567890" />
+          <button id="pair-code-btn" type="button" class="btn-secondary btn-xs">Get Code</button>
+        </div>
+        <div id="pair-code-display" class="pair-code-display hidden"></div>
+      </div>
+      <div class="modal-actions" style="justify-content:center; margin-top:12px">
         <button id="qr-close" type="button" class="btn-secondary">Close</button>
       </div>
     </div>
@@ -159,9 +279,27 @@
 
   <div id="new-chat-modal" class="modal hidden">
     <div class="modal-card">
-      <h3>New Chat</h3>
-      <p>Enter phone number with country code (e.g. 6281234567890)</p>
-      <input id="new-chat-phone" type="text" placeholder="6281234567890" />
+      <div class="picker-tabs" style="margin:-8px 0 12px; padding:0 0 8px; background:none">
+        <button id="nc-tab-dm" type="button" class="picker-tab active">Direct Chat</button>
+        <button id="nc-tab-group" type="button" class="picker-tab">New Group</button>
+        <button id="nc-tab-join" type="button" class="picker-tab">Join Invite</button>
+      </div>
+      <div id="nc-dm-pane">
+        <p>Phone number with country code (e.g. 62812xxx) or @username</p>
+        <div class="settings-row">
+          <input id="new-chat-phone" type="text" placeholder="6281234567890 or @username" />
+          <button id="new-chat-check-btn" type="button" class="btn-secondary btn-xs">Verify</button>
+        </div>
+        <div id="new-chat-check-res" class="settings-muted" style="margin-bottom:8px"></div>
+      </div>
+      <div id="nc-group-pane" class="hidden">
+        <input id="new-group-subject" type="text" placeholder="Group Name" />
+        <textarea id="new-group-phones" rows="3" placeholder="Participant numbers separated by comma or newline (e.g. 62812xxx, 62813xxx)"></textarea>
+      </div>
+      <div id="nc-join-pane" class="hidden">
+        <p>Paste a WhatsApp group invite link or code</p>
+        <input id="nc-join-input" type="text" placeholder="https://chat.whatsapp.com/..." />
+      </div>
       <div class="modal-actions">
         <button id="new-chat-cancel" type="button" class="btn-secondary">Cancel</button>
         <button id="new-chat-go" type="button" class="btn-primary">Open Chat</button>
@@ -253,6 +391,9 @@
       <div id="preview-stage" class="preview-stage"></div>
       <div id="preview-strip" class="preview-strip hidden"></div>
       <textarea id="preview-caption" rows="2" placeholder="Add a caption... (Enter to send, Shift+Enter for new line)"></textarea>
+      <label class="checkbox-row" style="margin-bottom:8px">
+        <input id="preview-view-once" type="checkbox" /> Send as View Once (recipient can view only once)
+      </label>
       <div class="modal-actions">
         <button id="preview-cancel" type="button" class="btn-secondary">Cancel</button>
         <button id="preview-send" type="button" class="btn-primary">Send</button>
@@ -273,16 +414,29 @@
         </div>
         <div class="sv-actions">
           <span id="sv-counter" class="sv-counter"></span>
-          <button id="sv-pause" type="button" class="icon-btn sv-icon-btn" title="Pause / Play">⏸</button>
-          <button id="sv-close" type="button" class="icon-btn sv-icon-btn" title="Close (Esc)">✕</button>
+          <button id="sv-delete" type="button" class="icon-btn sv-icon-btn hidden" title="Delete my status">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          </button>
+          <button id="sv-pause" type="button" class="icon-btn sv-icon-btn" title="Pause / Play"></button>
+          <button id="sv-close" type="button" class="icon-btn sv-icon-btn" title="Close (Esc)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
         </div>
       </div>
       <div class="sv-stage-wrap">
-        <button id="sv-prev" type="button" class="sv-nav sv-prev" title="Previous">‹</button>
+        <button id="sv-prev" type="button" class="sv-nav sv-prev" title="Previous">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
         <div id="sv-stage" class="sv-stage"></div>
-        <button id="sv-next" type="button" class="sv-nav sv-next" title="Next">›</button>
+        <button id="sv-next" type="button" class="sv-nav sv-next" title="Next">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
       </div>
       <div id="sv-caption" class="sv-caption hidden"></div>
+      <div id="sv-reply-row" class="sv-reply-row hidden">
+        <input id="sv-reply-input" type="text" placeholder="Reply to this status..." />
+        <button id="sv-reply-send" type="button" class="btn-primary btn-xs">Reply</button>
+      </div>
     </div>
   </div>
 
@@ -296,6 +450,598 @@
       <div class="modal-actions">
         <button id="dialog-cancel" type="button" class="btn-secondary">Cancel</button>
         <button id="dialog-ok" type="button" class="btn-primary">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="ptv-modal" class="modal hidden">
+    <div class="modal-card ptv-modal-card">
+      <div class="contacts-header">
+        <h3>Record Video Note</h3>
+        <button id="ptv-close" type="button" class="icon-btn" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="ptv-preview-circle">
+        <video id="ptv-live-video" autoplay muted playsinline></video>
+      </div>
+      <div id="ptv-timer" class="ptv-timer">0:00 / 1:00</div>
+      <div class="modal-actions" style="justify-content:center">
+        <button id="ptv-cancel" type="button" class="btn-secondary">Cancel</button>
+        <button id="ptv-record-btn" type="button" class="btn-primary">Start Recording</button>
+        <button id="ptv-send-btn" type="button" class="btn-primary hidden">Send Video Note</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="settings-modal" class="modal hidden">
+    <div class="modal-card settings-shell">
+      <div class="settings-topbar">
+        <h3 data-i18n="settings.title">Settings</h3>
+        <button id="settings-close" type="button" class="icon-btn" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="settings-layout">
+        <nav id="settings-nav" class="settings-nav">
+          <button type="button" class="set-nav-item active" data-spane="profile">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span data-i18n="settings.nav.profile">Profile</span>
+          </button>
+          <button type="button" class="set-nav-item" data-spane="media">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span data-i18n="settings.nav.notifications">Notifications</span>
+          </button>
+          <button type="button" class="set-nav-item" data-spane="appearance">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <span data-i18n="settings.nav.appearance">Appearance</span>
+          </button>
+          <button type="button" class="set-nav-item" data-spane="privacy">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span data-i18n="settings.nav.privacy">Privacy &amp; Safety</span>
+          </button>
+          <button type="button" class="set-nav-item" data-spane="system">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <span data-i18n="settings.nav.system">Storage &amp; System</span>
+          </button>
+        </nav>
+
+        <div class="settings-content">
+          <div id="set-pane-profile" class="set-pane">
+            <div class="set-pane-title" data-i18n="settings.profile.title">Profile</div>
+            <p class="set-pane-sub" data-i18n="settings.profile.sub">Customize your visible display name, About bio, and avatar synced with WhatsApp.</p>
+            <div class="set-field-group">
+              <label class="set-field-label" data-i18n="settings.profile.name">Display Name</label>
+              <div class="settings-row">
+                <input id="set-push-name" type="text" placeholder="Your display name (Push Name)" />
+                <button id="set-push-save" type="button" class="btn-primary btn-xs" data-i18n="common.save">Save</button>
+              </div>
+            </div>
+            <div class="set-field-group">
+              <label class="set-field-label" data-i18n="settings.profile.about">About Bio</label>
+              <div class="settings-row">
+                <input id="set-about-text" type="text" placeholder="Hey there! I am using WhatsApp." />
+                <button id="set-about-save" type="button" class="btn-primary btn-xs" data-i18n="common.save">Save</button>
+              </div>
+            </div>
+            <div class="set-field-group">
+              <label class="set-field-label" data-i18n="settings.profile.photo">Profile Photo</label>
+              <div class="settings-storage-row">
+                <button id="set-avatar-upload" type="button" class="btn-secondary btn-xs" data-i18n="settings.profile.upload">Upload Photo</button>
+                <button id="set-avatar-remove" type="button" class="btn-danger btn-xs" data-i18n="settings.profile.remove">Remove Photo</button>
+                <input id="set-avatar-input" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+              </div>
+            </div>
+          </div>
+
+          <div id="set-pane-media" class="set-pane hidden">
+            <div class="set-pane-title" data-i18n="settings.media.title">Notifications &amp; Media</div>
+            <p class="set-pane-sub" data-i18n="settings.media.sub">Control chimes for incoming messages and automatic media downloads.</p>
+            <div class="set-toggle-card">
+              <div>
+                <div class="set-toggle-title" data-i18n="settings.media.sound">Notification Sound Chime</div>
+                <div class="settings-muted" data-i18n="settings.media.soundSub">Play subtle sound alert when unfocused or on background chats</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px">
+                <button id="set-test-sound" type="button" class="btn-secondary btn-xs" data-i18n="settings.media.test">Test</button>
+                <label class="toggle-switch"><input id="set-notif-sound" type="checkbox" checked /><span class="toggle-slider"></span></label>
+              </div>
+            </div>
+            <div class="set-toggle-card">
+              <div>
+                <div class="set-toggle-title" data-i18n="settings.media.auto">Auto-Download Media</div>
+                <div class="settings-muted" data-i18n="settings.media.autoSub">Automatically load photos, stickers, GIFs, and voice notes</div>
+              </div>
+              <label class="toggle-switch"><input id="set-auto-media" type="checkbox" /><span class="toggle-slider"></span></label>
+            </div>
+          </div>
+
+          <div id="set-pane-appearance" class="set-pane hidden">
+            <div class="set-pane-title" data-i18n="settings.app.title">Appearance &amp; Language</div>
+            <p class="set-pane-sub" data-i18n="settings.app.sub">Switch ZapiRust original themes, build your own colors, and pick interface language.</p>
+            <div class="set-field-group">
+              <label class="set-field-label" data-i18n="settings.app.language">Language</label>
+              <div class="settings-storage-row">
+                <span class="settings-muted" data-i18n="settings.app.languageSub">Instant UI localization without restarting app</span>
+                <select id="set-language" class="settings-select">
+                  <option value="en">English</option>
+                  <option value="id">Bahasa Indonesia</option>
+                  <option value="jv">Basa Jawa</option>
+                  <option value="ms">Bahasa Melayu</option>
+                  <option value="ja">Japanese (日本語)</option>
+                </select>
+              </div>
+            </div>
+            <div class="set-field-group">
+              <div class="settings-storage-row" style="margin-bottom:6px">
+                <label class="set-field-label" style="margin:0" data-i18n="settings.app.theme">ZapiRust Original Themes</label>
+                <button id="set-theme-toggle" type="button" class="btn-secondary btn-xs" data-i18n="settings.app.nextTheme">Next Preset</button>
+              </div>
+              <div id="set-theme-grid" class="theme-grid">
+                <button type="button" class="theme-card" data-theme-id="obsidian">
+                  <div class="theme-swatches"><span class="theme-dot" style="background:#080c10"></span><span class="theme-dot" style="background:#00e699"></span><span class="theme-dot" style="background:#074a3c"></span></div>
+                  <span>Zapi Obsidian</span>
+                </button>
+                <button type="button" class="theme-card" data-theme-id="rust">
+                  <div class="theme-swatches"><span class="theme-dot" style="background:#120e0d"></span><span class="theme-dot" style="background:#ea6a38"></span><span class="theme-dot" style="background:#4a2515"></span></div>
+                  <span>Rustacean Forge</span>
+                </button>
+                <button type="button" class="theme-card" data-theme-id="cyber">
+                  <div class="theme-swatches"><span class="theme-dot" style="background:#080e1a"></span><span class="theme-dot" style="background:#38bdf8"></span><span class="theme-dot" style="background:#0f3c5c"></span></div>
+                  <span>Electric Cyber</span>
+                </button>
+                <button type="button" class="theme-card" data-theme-id="amethyst">
+                  <div class="theme-swatches"><span class="theme-dot" style="background:#0f0b18"></span><span class="theme-dot" style="background:#c084fc"></span><span class="theme-dot" style="background:#3d1f66"></span></div>
+                  <span>Amethyst Dusk</span>
+                </button>
+                <button type="button" class="theme-card" data-theme-id="daylight">
+                  <div class="theme-swatches"><span class="theme-dot" style="background:#f2f6f8"></span><span class="theme-dot" style="background:#009970"></span><span class="theme-dot" style="background:#cbf7e4"></span></div>
+                  <span>Zapi Daylight</span>
+                </button>
+                <button type="button" class="theme-card" data-theme-id="custom">
+                  <div class="theme-swatches"><span class="theme-dot" style="background:linear-gradient(135deg,#00e699,#ea6a38,#c084fc)"></span></div>
+                  <span data-i18n="settings.app.custom">Custom Theme</span>
+                </button>
+              </div>
+              <div id="custom-theme-box" class="custom-theme-box hidden">
+                <div class="custom-colors-grid">
+                  <label class="color-field"><span>Accent</span><input id="ct-accent" type="color" value="#00e699" /></label>
+                  <label class="color-field"><span>Canvas</span><input id="ct-bg-deep" type="color" value="#080c10" /></label>
+                  <label class="color-field"><span>Sidebar</span><input id="ct-bg-sidebar" type="color" value="#0e141b" /></label>
+                  <label class="color-field"><span>Panel</span><input id="ct-bg-panel" type="color" value="#141d26" /></label>
+                  <label class="color-field"><span>Sent Bubble</span><input id="ct-bubble-out" type="color" value="#074a3c" /></label>
+                  <label class="color-field"><span>In Bubble</span><input id="ct-bubble-in" type="color" value="#16202a" /></label>
+                </div>
+                <div class="settings-storage-row">
+                  <button id="ct-reset-btn" type="button" class="btn-secondary btn-xs" data-i18n="settings.app.ctReset">Reset</button>
+                  <span style="display:inline-flex;gap:6px">
+                    <button id="ct-import-btn" type="button" class="btn-secondary btn-xs" data-i18n="settings.app.ctImport">Import JSON</button>
+                    <button id="ct-export-btn" type="button" class="btn-primary btn-xs" data-i18n="settings.app.ctExport">Copy JSON</button>
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="set-field-group">
+              <label class="set-field-label" data-i18n="settings.app.fontSize">Message Font Size</label>
+              <div class="settings-storage-row">
+                <span class="settings-muted" data-i18n="settings.app.fontSizeSub">Adjust reading comfort for chat bubbles</span>
+                <select id="set-font-size" class="settings-select">
+                  <option value="12.5px">Small (12.5px)</option>
+                  <option value="13.5px" selected>Medium (13.5px)</option>
+                  <option value="15px">Large (15px)</option>
+                  <option value="16.5px">Extra Large (16.5px)</option>
+                </select>
+              </div>
+            </div>
+            <div class="set-field-group">
+              <label class="set-field-label" data-i18n="settings.app.wallpaper">Chat Wallpaper</label>
+              <div class="settings-storage-row">
+                <span class="settings-muted" data-i18n="settings.app.wallpaperSub">Choose backdrop style behind chat bubbles</span>
+                <select id="set-wallpaper" class="settings-select">
+                  <option value="default">Default Pattern</option>
+                  <option value="midnight">Midnight Solid</option>
+                  <option value="teal">Deep Teal</option>
+                  <option value="warm">Warm Espresso</option>
+                  <option value="slate">Soft Slate</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div id="set-pane-privacy" class="set-pane hidden">
+            <div class="set-pane-title" data-i18n="settings.privacy.title">Privacy &amp; Security</div>
+            <p class="set-pane-sub" data-i18n="settings.privacy.sub">Manage PIN lock, link preview privacy sync, and blocked contacts.</p>
+            <div class="set-toggle-card">
+              <div>
+                <div class="set-toggle-title" data-i18n="settings.privacy.linkPreview">Disable WhatsApp Link Previews</div>
+                <div class="settings-muted" data-i18n="settings.privacy.linkPreviewSub">Sync link preview privacy flag with your WhatsApp account</div>
+              </div>
+              <label class="toggle-switch"><input id="set-disable-link-previews" type="checkbox" /><span class="toggle-slider"></span></label>
+            </div>
+            <div class="set-field-group">
+              <label class="set-field-label" data-i18n="settings.privacy.pin">App Lock &amp; Locked Chats PIN</label>
+              <div class="settings-storage-row">
+                <span class="settings-muted" data-i18n="settings.privacy.pinSub">Protect desktop window and Locked Chats folder</span>
+                <button id="set-pin-btn" type="button" class="btn-secondary btn-xs" data-i18n="settings.privacy.pinBtn">Configure PIN</button>
+              </div>
+            </div>
+            <div class="set-field-group">
+              <label class="set-field-label" data-i18n="settings.privacy.blocked">Blocked Contacts</label>
+              <div class="settings-row">
+                <input id="set-block-phone" type="text" placeholder="Phone or JID to block (e.g. 628xxx)" />
+                <button id="set-block-btn" type="button" class="btn-danger btn-xs" data-i18n="settings.privacy.blockBtn">Block</button>
+              </div>
+              <div id="set-blocklist" class="blocklist-box"></div>
+            </div>
+          </div>
+
+          <div id="set-pane-system" class="set-pane hidden">
+            <div class="set-pane-title" data-i18n="settings.system.title">Storage, Desktop &amp; Integrations</div>
+            <p class="set-pane-sub" data-i18n="settings.system.sub">Manage autostart, local disk usage, and Tenor GIF integration.</p>
+            <div class="set-toggle-card">
+              <div>
+                <div class="set-toggle-title" data-i18n="settings.system.autostart">Launch on Startup</div>
+                <div class="settings-muted" data-i18n="settings.system.autostartSub">Automatically open ZapiRust when signing into your OS</div>
+              </div>
+              <label class="toggle-switch"><input id="set-autostart" type="checkbox" /><span class="toggle-slider"></span></label>
+            </div>
+            <div class="set-field-group">
+              <label class="set-field-label" data-i18n="settings.system.cache">Media Cache</label>
+              <div class="settings-storage-row">
+                <span id="set-cache-stats" class="settings-muted">Calculating cache...</span>
+                <button id="set-clear-cache" type="button" class="btn-secondary btn-xs" data-i18n="settings.system.clearCache">Clear Media Cache</button>
+              </div>
+            </div>
+            <div class="set-field-group">
+              <label class="set-field-label" data-i18n="settings.system.tenor">Tenor GIF Search API Key</label>
+              <div class="settings-row">
+                <input id="set-tenor-key" type="text" placeholder="Optional Tenor API key for online GIF search" />
+                <button id="set-tenor-save" type="button" class="btn-secondary btn-xs" data-i18n="settings.system.saveKey">Save Key</button>
+              </div>
+            </div>
+            <div class="set-field-group">
+              <label class="set-field-label" data-i18n="settings.system.shortcuts">Keyboard Shortcuts</label>
+              <div class="settings-storage-row">
+                <span class="settings-muted" data-i18n="settings.system.shortcutsSub">Press Ctrl+/ anywhere to inspect shortcuts</span>
+                <button id="set-shortcuts-btn" type="button" class="btn-secondary btn-xs" data-i18n="settings.system.shortcutsBtn">View Shortcuts</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="info-modal" class="modal hidden">
+    <div class="modal-card settings-card">
+      <div class="contacts-header">
+        <h3 id="info-title">Chat Info</h3>
+        <button id="info-close" type="button" class="icon-btn" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="info-group-box" class="settings-section hidden">
+        <div class="settings-row">
+          <input id="info-group-subject" type="text" placeholder="Group Subject" />
+          <button id="info-group-rename" type="button" class="btn-primary btn-xs">Rename</button>
+        </div>
+        <div class="settings-row" style="margin-top:6px">
+          <input id="info-group-desc-input" type="text" placeholder="Group description..." />
+          <button id="info-group-desc-save" type="button" class="btn-secondary btn-xs">Save</button>
+        </div>
+        <div id="info-group-desc" class="settings-muted hidden"></div>
+        <div class="settings-storage-row" style="margin-top:8px">
+          <button id="info-group-photo-btn" type="button" class="btn-secondary btn-xs">Change Group Photo</button>
+          <button id="info-group-photo-remove" type="button" class="btn-secondary btn-xs">Remove Photo</button>
+          <input id="info-group-photo-input" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+        </div>
+        <div class="settings-storage-row" style="margin-bottom:6px; margin-top:8px">
+          <span class="settings-muted">Disappearing timer:</span>
+          <select id="info-ephemeral" class="settings-select">
+            <option value="0">Off</option>
+            <option value="86400">24 Hours</option>
+            <option value="604800">7 Days</option>
+            <option value="7776000">90 Days</option>
+          </select>
+        </div>
+        <div class="settings-storage-row" style="margin-bottom:6px">
+          <span class="settings-muted">Only admins send messages</span>
+          <input id="info-grp-announce" type="checkbox" />
+        </div>
+        <div class="settings-storage-row" style="margin-bottom:6px">
+          <span class="settings-muted">Only admins edit group info</span>
+          <input id="info-grp-locked" type="checkbox" />
+        </div>
+        <div class="settings-storage-row" style="margin-bottom:8px">
+          <span class="settings-muted">Approve new members</span>
+          <input id="info-grp-approval" type="checkbox" />
+        </div>
+        <div id="info-invite-row" class="settings-row hidden">
+          <input id="info-invite-link" type="text" readonly />
+          <button id="info-invite-copy" type="button" class="btn-secondary btn-xs">Copy</button>
+          <button id="info-invite-revoke" type="button" class="btn-secondary btn-xs">Reset</button>
+        </div>
+        <div class="settings-row" style="margin-top:6px">
+          <input id="info-add-phone" type="text" placeholder="Add member phone (e.g. 628xxx)" />
+          <button id="info-add-btn" type="button" class="btn-primary btn-xs">Add</button>
+        </div>
+        <div id="info-requests-box" class="blocklist-box"></div>
+        <div id="info-members" class="blocklist-box"></div>
+      </div>
+      <div id="info-catalog-box" class="settings-section">
+        <div class="settings-storage-row" style="margin-bottom:6px">
+          <h4 style="margin:0">Business Profile &amp; Catalog</h4>
+          <span style="display:inline-flex;gap:6px">
+            <button id="info-catalog-load" type="button" class="btn-secondary btn-xs">Quick Load</button>
+            <button id="info-business-open" type="button" class="btn-primary btn-xs">Storefront</button>
+          </span>
+        </div>
+        <div id="info-catalog-list" class="blocklist-box" style="max-height:220px"></div>
+      </div>
+      <div class="settings-section">
+        <h4>Chat Labels</h4>
+        <div id="info-labels-box" class="label-chips-row"></div>
+      </div>
+      <div class="settings-section">
+        <h4>Shared Media &amp; Links</h4>
+        <div id="info-shared-list" class="blocklist-box" style="max-height:170px"></div>
+      </div>
+      <div class="settings-section">
+        <div class="settings-storage-row">
+          <button id="info-clear-chat" type="button" class="btn-secondary btn-xs">Clear Chat</button>
+          <button id="info-leave-group" type="button" class="btn-danger btn-xs hidden">Leave Group</button>
+          <button id="info-delete-chat" type="button" class="btn-danger btn-xs">Delete Chat</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="forward-modal" class="modal hidden">
+    <div class="modal-card contacts-card">
+      <div class="contacts-header">
+        <h3>Forward Message</h3>
+        <button id="forward-close" type="button" class="icon-btn" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <input id="forward-search" type="search" placeholder="Search chat to forward to..." />
+      <div id="forward-list" class="contacts-list"></div>
+    </div>
+  </div>
+
+  <div id="starred-modal" class="modal hidden">
+    <div class="modal-card contacts-card">
+      <div class="contacts-header">
+        <h3>Starred Messages</h3>
+        <button id="starred-close" type="button" class="icon-btn" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="starred-list" class="contacts-list"></div>
+    </div>
+  </div>
+
+  <div id="post-status-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="contacts-header">
+        <h3>Post Status Update</h3>
+        <button id="ps-close" type="button" class="icon-btn" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <textarea id="ps-text" rows="3" placeholder="Write a status update or caption..."></textarea>
+      <div id="ps-bg-row" class="ps-bg-row">
+        <span class="settings-muted">Background:</span>
+        <button type="button" class="ps-bg-dot active" data-argb="4278673492" style="background:#075e54"></button>
+        <button type="button" class="ps-bg-dot" data-argb="4280237962" style="background:#1e3a8a"></button>
+        <button type="button" class="ps-bg-dot" data-argb="4285413269" style="background:#6b21a8"></button>
+        <button type="button" class="ps-bg-dot" data-argb="4288551964" style="background:#9f1239"></button>
+        <button type="button" class="ps-bg-dot" data-argb="4281548617" style="background:#334155"></button>
+      </div>
+      <div class="settings-storage-row" style="margin-bottom:12px">
+        <button id="ps-media-btn" type="button" class="btn-secondary btn-xs">Attach Photo/Video</button>
+        <span id="ps-media-name" class="settings-muted">Text status</span>
+        <input id="ps-file-input" type="file" accept="image/*,video/*" class="hidden" />
+      </div>
+      <div class="modal-actions">
+        <button id="ps-cancel" type="button" class="btn-secondary">Cancel</button>
+        <button id="ps-send" type="button" class="btn-primary">Post Status</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="lightbox-modal" class="status-viewer hidden" style="z-index:140">
+    <div class="lightbox-inner">
+      <div class="sv-header">
+        <span id="lb-title" class="sv-name">Media Viewer</span>
+        <div class="sv-actions">
+          <a id="lb-download" class="btn-secondary btn-xs" download="media">Save</a>
+          <button id="lb-close" type="button" class="icon-btn sv-icon-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="lb-stage" class="lb-stage"></div>
+    </div>
+  </div>
+
+  <div id="channels-modal" class="modal hidden">
+    <div class="modal-card settings-card">
+      <div class="contacts-header">
+        <h3>Channels (Newsletters)</h3>
+        <button id="channels-close" type="button" class="icon-btn" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="settings-section">
+        <h4>Join Channel</h4>
+        <div class="settings-row">
+          <input id="ch-join-input" type="text" placeholder="Invite link, code, or @newsletter JID" />
+          <button id="ch-join-btn" type="button" class="btn-primary btn-xs">Join</button>
+        </div>
+      </div>
+      <div class="settings-section">
+        <h4>Create Channel</h4>
+        <input id="ch-create-name" type="text" placeholder="Channel name..." />
+        <div class="settings-row">
+          <input id="ch-create-desc" type="text" placeholder="Description (optional)..." />
+          <button id="ch-create-btn" type="button" class="btn-secondary btn-xs">Create</button>
+        </div>
+      </div>
+      <div class="settings-section">
+        <h4>Followed Channels</h4>
+        <div id="channels-list" class="blocklist-box" style="max-height:200px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="communities-modal" class="modal hidden">
+    <div class="modal-card settings-card">
+      <div class="contacts-header">
+        <h3>Communities</h3>
+        <button id="communities-close" type="button" class="icon-btn" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="settings-section">
+        <h4>Create Community</h4>
+        <input id="comm-create-name" type="text" placeholder="Community name..." />
+        <div class="settings-row">
+          <input id="comm-create-desc" type="text" placeholder="Description (optional)..." />
+          <button id="comm-create-btn" type="button" class="btn-primary btn-xs">Create</button>
+        </div>
+      </div>
+      <div class="settings-section">
+        <h4>Your Communities</h4>
+        <div id="communities-list" class="blocklist-box" style="max-height:240px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="labels-modal" class="modal hidden">
+    <div class="modal-card settings-card">
+      <div class="contacts-header">
+        <h3>Business Labels</h3>
+        <button id="labels-close" type="button" class="icon-btn" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="settings-section">
+        <h4>Create Label</h4>
+        <div class="settings-row">
+          <input id="lbl-name-input" type="text" placeholder="Label name (e.g. New Order, VIP)" />
+          <select id="lbl-color-select" class="settings-select">
+            <option value="0">Emerald</option>
+            <option value="1">Sky Blue</option>
+            <option value="2">Amber</option>
+            <option value="3">Rose</option>
+            <option value="4">Violet</option>
+          </select>
+          <button id="lbl-save-btn" type="button" class="btn-primary btn-xs">Add</button>
+        </div>
+      </div>
+      <div id="labels-list" class="blocklist-box" style="max-height:240px"></div>
+    </div>
+  </div>
+
+  <div id="quick-replies-modal" class="modal hidden">
+    <div class="modal-card settings-card">
+      <div class="contacts-header">
+        <h3>Quick Replies (/)</h3>
+        <button id="qr-mgr-close" type="button" class="icon-btn" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="settings-section">
+        <input id="qr-shortcut-input" type="text" placeholder="Shortcut (e.g. thanks, price, halo)" />
+        <textarea id="qr-message-input" rows="3" placeholder="Reply message template..."></textarea>
+        <div class="settings-row">
+          <input id="qr-keywords-input" type="text" placeholder="Keywords comma-separated (optional)" />
+          <button id="qr-save-btn" type="button" class="btn-primary btn-xs">Save</button>
+        </div>
+      </div>
+      <div id="qr-mgr-list" class="blocklist-box" style="max-height:220px"></div>
+    </div>
+  </div>
+
+  <div id="shortcuts-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="contacts-header">
+        <h3>Keyboard Shortcuts</h3>
+        <button id="shortcuts-close" type="button" class="icon-btn" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="shortcuts-grid">
+        <div class="sc-row"><kbd>Ctrl / Cmd + K</kbd><span>Search chats &amp; messages</span></div>
+        <div class="sc-row"><kbd>Ctrl / Cmd + F</kbd><span>Find inside open chat</span></div>
+        <div class="sc-row"><kbd>Ctrl / Cmd + N</kbd><span>New chat, group or invite</span></div>
+        <div class="sc-row"><kbd>Ctrl / Cmd + 1..9</kbd><span>Switch WhatsApp account</span></div>
+        <div class="sc-row"><kbd>Alt + Up / Down</kbd><span>Previous / next chat</span></div>
+        <div class="sc-row"><kbd>@ in Group</kbd><span>Mention group member</span></div>
+        <div class="sc-row"><kbd>/ in Composer</kbd><span>Insert Quick Reply</span></div>
+        <div class="sc-row"><kbd>Ctrl / Cmd + /</kbd><span>Show this cheat sheet</span></div>
+        <div class="sc-row"><kbd>Esc</kbd><span>Close modal / cancel reply</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="business-modal" class="modal hidden">
+    <div class="modal-card biz-modal-shell">
+      <div class="contacts-header" style="margin-bottom:8px">
+        <h3 data-i18n="biz.title">WhatsApp Business &amp; Catalog</h3>
+        <button id="biz-close" type="button" class="icon-btn" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="picker-tabs" style="margin:0 0 10px;padding:0 0 8px;background:none">
+        <button id="biz-tab-catalog" type="button" class="picker-tab active" data-i18n="biz.tabCatalog">Storefront &amp; Catalog</button>
+        <button id="biz-tab-profile" type="button" class="picker-tab" data-i18n="biz.tabProfile">Edit My Profile</button>
+        <button id="biz-tab-order" type="button" class="picker-tab" data-i18n="biz.tabOrder">Order Inspector</button>
+      </div>
+
+      <div id="biz-pane-catalog" class="biz-pane">
+        <div class="settings-row" style="margin-bottom:8px">
+          <input id="biz-target-input" type="text" placeholder="Phone / JID (empty = My Business)" style="margin-bottom:0" />
+          <input id="biz-token-input" type="text" placeholder="Visitor token (optional for others)" style="margin-bottom:0" />
+          <button id="biz-my-btn" type="button" class="btn-secondary btn-xs">My Biz</button>
+          <button id="biz-load-btn" type="button" class="btn-primary btn-xs">Load</button>
+        </div>
+        <div id="biz-scroll-body" class="biz-scroll-body">
+          <div id="biz-profile-card" class="biz-profile-card hidden"></div>
+          <div id="biz-collections-bar" class="label-chips-row hidden"></div>
+          <div id="biz-catalog-note" class="settings-muted hidden" style="margin:6px 0"></div>
+          <div id="biz-products-grid" class="biz-grid"></div>
+          <div style="text-align:center;margin-top:10px">
+            <button id="biz-load-more-btn" type="button" class="btn-secondary btn-xs hidden">Load More Products</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="biz-pane-profile" class="biz-pane hidden">
+        <div class="set-field-group">
+          <label class="set-field-label">Business Description</label>
+          <textarea id="biz-edit-desc" rows="3" placeholder="Tell customers about your business..."></textarea>
+        </div>
+        <div class="settings-row">
+          <input id="biz-edit-address" type="text" placeholder="Store Address" />
+          <input id="biz-edit-email" type="email" placeholder="Contact Email" />
+        </div>
+        <div class="settings-row">
+          <input id="biz-edit-websites" type="text" placeholder="Website URLs separated by comma (max 2)" />
+          <button id="biz-profile-save-btn" type="button" class="btn-primary btn-xs">Save Profile</button>
+        </div>
+        <p class="settings-muted" style="margin:8px 0 0">Requires a WhatsApp Business account on the active session.</p>
+      </div>
+
+      <div id="biz-pane-order" class="biz-pane hidden">
+        <div class="settings-row">
+          <input id="biz-ord-seller" type="text" placeholder="Seller JID (e.g. 628xxx@s.whatsapp.net)" style="margin-bottom:0" />
+          <input id="biz-ord-id" type="text" placeholder="Order ID" style="margin-bottom:0" />
+          <input id="biz-ord-token" type="text" placeholder="Order Token" style="margin-bottom:0" />
+          <button id="biz-ord-fetch-btn" type="button" class="btn-primary btn-xs">Inspect</button>
+        </div>
+        <div id="biz-ord-result" class="blocklist-box" style="max-height:280px;margin-top:10px"></div>
       </div>
     </div>
   </div>

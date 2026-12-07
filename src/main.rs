@@ -16,10 +16,15 @@ use tauri::{
 
 use accounts::{AccountInfo, AccountManager};
 use backend::{
-    update_tray_tooltip_count, MediaPayload, MessageDeletedEvent, MessageUpdatedEvent,
-    ReactionEvent, StatusSnapshot,
+    update_tray_tooltip_count, BusinessStorefrontPayload, CommunityItem, ExportChatPayload,
+    GroupInfoPayload, LabelsBundle, MediaPayload, MembershipRequestItem, MessageDeletedEvent,
+    MessageUpdatedEvent, NewsletterItem, OrderDetailsPayload, ReactionEvent, StatusSnapshot,
+    UserCheckResult,
 };
-use db::{CallLogItem, ChatSummary, ContactItem, MessageItem, SearchHit};
+use db::{
+    CallLogItem, ChatSummary, ContactItem, MessageItem, OpenChatPayload, QuickReplyItem, SearchHit,
+    SyncedStickerItem,
+};
 
 #[tauri::command]
 async fn list_accounts(mgr: State<'_, Arc<AccountManager>>) -> Result<Vec<AccountInfo>, String> {
@@ -212,6 +217,7 @@ async fn send_message(
     reply_to_id: Option<String>,
     reply_to_sender: Option<String>,
     reply_to_text: Option<String>,
+    mentioned_jids: Option<Vec<String>>,
 ) -> Result<MessageItem, String> {
     let trimmed = text.trim();
     if trimmed.is_empty() {
@@ -227,6 +233,7 @@ async fn send_message(
         reply_to_id.as_deref(),
         reply_to_sender.as_deref(),
         reply_to_text.as_deref(),
+        mentioned_jids,
     )
     .await
     .map_err(|e| e.to_string())
@@ -317,6 +324,7 @@ async fn send_image(
     data_base64: String,
     mime: String,
     caption: Option<String>,
+    view_once: Option<bool>,
 ) -> Result<MessageItem, String> {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data_base64.trim())
@@ -325,7 +333,7 @@ async fn send_image(
         .state_for(account_id.as_deref())
         .await
         .map_err(|e| e.to_string())?;
-    st.send_image(&chat_jid, bytes, &mime, caption.as_deref())
+    st.send_image(&chat_jid, bytes, &mime, caption.as_deref(), view_once.unwrap_or(false))
         .await
         .map_err(|e| e.to_string())
 }
@@ -338,6 +346,7 @@ async fn send_video(
     data_base64: String,
     mime: String,
     caption: Option<String>,
+    view_once: Option<bool>,
 ) -> Result<MessageItem, String> {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data_base64.trim())
@@ -346,9 +355,150 @@ async fn send_video(
         .state_for(account_id.as_deref())
         .await
         .map_err(|e| e.to_string())?;
-    st.send_video(&chat_jid, bytes, &mime, caption.as_deref())
+    st.send_video(&chat_jid, bytes, &mime, caption.as_deref(), view_once.unwrap_or(false))
         .await
         .map_err(|e| e.to_string())
+}
+
+#[derive(serde::Serialize)]
+struct CacheStats {
+    media_bytes: u64,
+    media_files: u64,
+    db_bytes: u64,
+}
+
+fn decode_b64(data_base64: &str, label: &str) -> Result<Vec<u8>, String> {
+    base64::engine::general_purpose::STANDARD
+        .decode(data_base64.trim())
+        .map_err(|e| format!("Invalid {label} base64: {e}"))
+}
+
+#[tauri::command]
+async fn send_gif(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    chat_jid: String,
+    data_base64: String,
+    mime: String,
+    caption: Option<String>,
+) -> Result<MessageItem, String> {
+    let bytes = decode_b64(&data_base64, "gif")?;
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.send_gif(&chat_jid, bytes, &mime, caption.as_deref())
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn send_video_note(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    chat_jid: String,
+    data_base64: String,
+    mime: String,
+) -> Result<MessageItem, String> {
+    let bytes = decode_b64(&data_base64, "video note")?;
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.send_video_note(&chat_jid, bytes, &mime)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn send_sticker(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    chat_jid: String,
+    data_base64: String,
+    is_animated: bool,
+) -> Result<MessageItem, String> {
+    let bytes = decode_b64(&data_base64, "sticker")?;
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.send_sticker(&chat_jid, bytes, is_animated)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn update_push_name(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    name: String,
+) -> Result<(), String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.update_push_name(&name).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn update_about_text(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    text: String,
+) -> Result<(), String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.update_about_text(&text).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn get_blocklist(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+) -> Result<Vec<String>, String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.get_blocklist().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn block_contact(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    jid: String,
+) -> Result<(), String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.block_contact(&jid).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn unblock_contact(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    jid: String,
+) -> Result<(), String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.unblock_contact(&jid).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn set_link_previews_disabled(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    disabled: bool,
+) -> Result<(), String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.set_link_previews_disabled(disabled).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn get_cache_stats(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+) -> Result<CacheStats, String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    let (media_bytes, media_files, db_bytes) = st.get_cache_stats();
+    Ok(CacheStats {
+        media_bytes,
+        media_files,
+        db_bytes,
+    })
+}
+
+#[tauri::command]
+async fn clear_media_cache(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+) -> Result<u64, String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    Ok(st.clear_media_cache())
 }
 
 #[tauri::command]
@@ -490,6 +640,7 @@ async fn send_local_file(
     chat_jid: String,
     path: String,
     caption: Option<String>,
+    view_once: Option<bool>,
 ) -> Result<MessageItem, String> {
     let file_path = std::path::Path::new(&path);
     let bytes = std::fs::read(file_path).map_err(|e| format!("Failed to read file: {e}"))?;
@@ -509,14 +660,15 @@ async fn send_local_file(
         .await
         .map_err(|e| e.to_string())?;
 
+    let is_vo = view_once.unwrap_or(false);
     let (kind, mime) = classify_local_ext(&ext);
     match kind {
         "image" => st
-            .send_image(&chat_jid, bytes, mime, caption.as_deref())
+            .send_image(&chat_jid, bytes, mime, caption.as_deref(), is_vo)
             .await
             .map_err(|e| e.to_string()),
         "video" => st
-            .send_video(&chat_jid, bytes, mime, caption.as_deref())
+            .send_video(&chat_jid, bytes, mime, caption.as_deref(), is_vo)
             .await
             .map_err(|e| e.to_string()),
         "audio" => st
@@ -611,8 +763,8 @@ async fn toggle_pin_chat(
         .state_for(account_id.as_deref())
         .await
         .map_err(|e| e.to_string())?;
-    st.db
-        .set_chat_pinned(&chat_jid, pinned)
+    st.set_pinned(&chat_jid, pinned)
+        .await
         .map_err(|e| e.to_string())
 }
 
@@ -627,9 +779,703 @@ async fn toggle_mute_chat(
         .state_for(account_id.as_deref())
         .await
         .map_err(|e| e.to_string())?;
-    st.db
-        .set_chat_muted(&chat_jid, muted)
+    st.set_muted(&chat_jid, muted)
+        .await
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn delete_chat(
+    app: AppHandle,
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    chat_jid: String,
+) -> Result<(), String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.delete_chat(&chat_jid).await.map_err(|e| e.to_string())?;
+    update_tray_tooltip_count(&app, mgr.total_unread().await);
+    Ok(())
+}
+
+#[tauri::command]
+async fn clear_chat(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    chat_jid: String,
+) -> Result<(), String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.clear_chat(&chat_jid).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn star_message(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    chat_jid: String,
+    msg_id: String,
+    from_me: bool,
+    sender_jid: Option<String>,
+    starred: bool,
+) -> Result<(), String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.set_starred(&chat_jid, &msg_id, from_me, sender_jid.as_deref(), starred)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn list_starred_ids(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    chat_jid: String,
+) -> Result<Vec<String>, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.db.list_starred_ids(&chat_jid).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn list_starred_messages(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+) -> Result<Vec<MessageItem>, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.db.list_starred_messages(100).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn forward_message(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    from_chat_jid: String,
+    msg_id: String,
+    target_jids: Vec<String>,
+) -> Result<Vec<MessageItem>, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.forward_message(&from_chat_jid, &msg_id, target_jids)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn vote_poll(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    chat_jid: String,
+    poll_msg_id: String,
+    selected_options: Vec<String>,
+) -> Result<String, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.vote_poll(&chat_jid, &poll_msg_id, selected_options)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn set_profile_picture(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    data_base64: String,
+) -> Result<(), String> {
+    let bytes = decode_b64(&data_base64, "profile picture")?;
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.set_profile_picture(bytes)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn remove_profile_picture(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+) -> Result<(), String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.remove_profile_picture().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn post_status_text(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    text: String,
+    bg_argb: u32,
+) -> Result<String, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.send_status_text(&text, bg_argb)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn post_status_media(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    data_base64: String,
+    mime: String,
+    caption: Option<String>,
+) -> Result<String, String> {
+    let bytes = decode_b64(&data_base64, "status media")?;
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.send_status_media(bytes, &mime, caption.as_deref())
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn revoke_status(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    msg_id: String,
+) -> Result<(), String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.revoke_status(&msg_id).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn get_group_info(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    group_jid: String,
+) -> Result<GroupInfoPayload, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.get_group_info(&group_jid)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn create_group(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    subject: String,
+    participant_phones: Vec<String>,
+) -> Result<String, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.create_group(&subject, participant_phones)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn update_group_subject(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    group_jid: String,
+    subject: String,
+) -> Result<(), String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.update_group_subject(&group_jid, &subject)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn leave_group(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    group_jid: String,
+) -> Result<(), String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.leave_group(&group_jid).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn set_ephemeral(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    jid: String,
+    expiration_secs: u32,
+) -> Result<(), String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.set_ephemeral(&jid, expiration_secs)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn set_group_description(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    group_jid: String,
+    description: String,
+) -> Result<(), String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.set_group_description(&group_jid, &description)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn manage_group_participant(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    group_jid: String,
+    participant: String,
+    action: String,
+) -> Result<(), String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.manage_group_participant(&group_jid, &participant, &action)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn set_chat_locked(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    chat_jid: String,
+    locked: bool,
+) -> Result<(), String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.set_chat_locked(&chat_jid, locked)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn list_newsletters(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+) -> Result<Vec<NewsletterItem>, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.list_newsletters().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn join_newsletter(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    invite_or_jid: String,
+) -> Result<NewsletterItem, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.join_newsletter(&invite_or_jid)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn leave_newsletter(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    newsletter_jid: String,
+) -> Result<(), String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.leave_newsletter(&newsletter_jid)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn create_newsletter(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    name: String,
+    description: Option<String>,
+) -> Result<NewsletterItem, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.create_newsletter(&name, description.as_deref())
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn fetch_newsletter_messages(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    newsletter_jid: String,
+    count: Option<u32>,
+) -> Result<Vec<MessageItem>, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.fetch_newsletter_messages(&newsletter_jid, count.unwrap_or(30))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn list_labels(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+) -> Result<LabelsBundle, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.list_labels_bundle().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn save_label(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    id: Option<String>,
+    name: String,
+    color: i32,
+) -> Result<String, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.save_label(id.as_deref(), &name, color)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn delete_label(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    label_id: String,
+) -> Result<(), String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.delete_label(&label_id).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn toggle_chat_label(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    label_id: String,
+    chat_jid: String,
+    labeled: bool,
+) -> Result<(), String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.toggle_chat_label(&label_id, &chat_jid, labeled)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn list_quick_replies(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+) -> Result<Vec<QuickReplyItem>, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.db.list_quick_replies().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn save_quick_reply(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    id: Option<String>,
+    shortcut: String,
+    message: String,
+    keywords: Option<Vec<String>>,
+) -> Result<String, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.save_quick_reply(id.as_deref(), &shortcut, &message, keywords.unwrap_or_default())
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn delete_quick_reply(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    id: String,
+) -> Result<(), String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.delete_quick_reply(&id).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn export_chat(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    chat_jid: String,
+    format: String,
+) -> Result<ExportChatPayload, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.export_chat(&chat_jid, &format)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_autostart() -> Result<bool, String> {
+    #[cfg(target_os = "linux")]
+    {
+        let path = linux_autostart_path()?;
+        return Ok(path.exists());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let out = std::process::Command::new("reg")
+            .args([
+                "query",
+                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                "/v",
+                "ZapiRust",
+            ])
+            .output()
+            .map_err(|e| e.to_string())?;
+        return Ok(out.status.success());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let path = mac_autostart_path()?;
+        return Ok(path.exists());
+    }
+    #[allow(unreachable_code)]
+    Ok(false)
+}
+
+#[tauri::command]
+fn set_autostart(enabled: bool) -> Result<bool, String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    {
+        let path = linux_autostart_path()?;
+        if enabled {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            let content = format!(
+                "[Desktop Entry]\nType=Application\nName=ZapiRust\nExec=\"{}\"\nX-GNOME-Autostart-enabled=true\nTerminal=false\n",
+                exe.to_string_lossy()
+            );
+            std::fs::write(&path, content).map_err(|e| e.to_string())?;
+        } else if path.exists() {
+            std::fs::remove_file(&path).map_err(|e| e.to_string())?;
+        }
+        return Ok(enabled);
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+        if enabled {
+            let val = format!("\"{}\"", exe.to_string_lossy());
+            let status = std::process::Command::new("reg")
+                .args(["add", key, "/v", "ZapiRust", "/t", "REG_SZ", "/d", &val, "/f"])
+                .status()
+                .map_err(|e| e.to_string())?;
+            if !status.success() {
+                return Err("Failed to add Windows startup registry key".to_string());
+            }
+        } else {
+            let _ = std::process::Command::new("reg")
+                .args(["delete", key, "/v", "ZapiRust", "/f"])
+                .status();
+        }
+        return Ok(enabled);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let path = mac_autostart_path()?;
+        if enabled {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            let plist = format!(
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict><key>Label</key><string>com.harmony.whatsie-native</string><key>ProgramArguments</key><array><string>{}</string></array><key>RunAtLoad</key><true/></dict></plist>\n",
+                exe.to_string_lossy()
+            );
+            std::fs::write(&path, plist).map_err(|e| e.to_string())?;
+        } else if path.exists() {
+            std::fs::remove_file(&path).map_err(|e| e.to_string())?;
+        }
+        return Ok(enabled);
+    }
+    #[allow(unreachable_code)]
+    Ok(false)
+}
+
+#[cfg(target_os = "linux")]
+fn linux_autostart_path() -> Result<std::path::PathBuf, String> {
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config"))
+        })
+        .ok_or_else(|| "Cannot determine HOME / XDG_CONFIG_HOME".to_string())?;
+    Ok(base.join("autostart").join("zapirust.desktop"))
+}
+
+#[cfg(target_os = "macos")]
+fn mac_autostart_path() -> Result<std::path::PathBuf, String> {
+    let home = std::env::var_os("HOME")
+        .map(std::path::PathBuf::from)
+        .ok_or_else(|| "Cannot determine HOME".to_string())?;
+    Ok(home
+        .join("Library")
+        .join("LaunchAgents")
+        .join("com.harmony.whatsie-native.plist"))
+}
+
+#[tauri::command]
+async fn list_chat_shared_items(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    chat_jid: String,
+) -> Result<Vec<MessageItem>, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.db
+        .list_chat_shared_items(&chat_jid, 100)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn subscribe_presence(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    chat_jid: String,
+) -> Result<(), String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.subscribe_presence(&chat_jid)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn set_typing_state(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    chat_jid: String,
+    mode: String,
+) -> Result<(), String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.set_typing_state(&chat_jid, &mode)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn request_pairing_code(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    phone: String,
+) -> Result<String, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.request_pairing_code(&phone)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn list_synced_stickers(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+) -> Result<Vec<SyncedStickerItem>, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.db.list_synced_stickers(64).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn get_frequent_emojis(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+) -> Result<Vec<String>, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.db.get_frequent_emojis(16).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -724,12 +1570,326 @@ async fn mark_read(
         .state_for(account_id.as_deref())
         .await
         .map_err(|e| e.to_string())?;
-    st.db.mark_chat_read(&chat_jid).map_err(|e| e.to_string())?;
+    let _ = st.mark_chat_read_sync(&chat_jid).await;
     update_tray_tooltip_count(&app, mgr.total_unread().await);
+    let chat_bg = chat_jid.clone();
     tauri::async_runtime::spawn(async move {
-        st.mark_remote_read(&chat_jid).await;
+        st.mark_remote_read(&chat_bg).await;
     });
     Ok(())
+}
+
+#[tauri::command]
+async fn open_chat_snapshot(
+    app: AppHandle,
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    chat_jid: String,
+    limit: Option<u32>,
+) -> Result<OpenChatPayload, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    let payload = st
+        .db
+        .open_chat_snapshot(&chat_jid, limit.unwrap_or(60))
+        .map_err(|e| e.to_string())?;
+    let total_unread = mgr.total_unread().await;
+    update_tray_tooltip_count(&app, total_unread);
+    let st_bg = Arc::clone(&st);
+    let chat_bg = chat_jid;
+    tauri::async_runtime::spawn(async move {
+        st_bg.mark_remote_read(&chat_bg).await;
+        let _ = st_bg.subscribe_presence(&chat_bg).await;
+    });
+    Ok(payload)
+}
+
+#[tauri::command]
+async fn set_group_announce(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    group_jid: String,
+    announce: bool,
+) -> Result<(), String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.set_group_announce(&group_jid, announce).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn set_group_locked(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    group_jid: String,
+    locked: bool,
+) -> Result<(), String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.set_group_locked(&group_jid, locked).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn set_group_membership_approval(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    group_jid: String,
+    require_approval: bool,
+) -> Result<(), String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.set_group_membership_approval(&group_jid, require_approval)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn get_group_membership_requests(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    group_jid: String,
+) -> Result<Vec<MembershipRequestItem>, String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.get_group_membership_requests(&group_jid)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn respond_group_membership_request(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    group_jid: String,
+    participant_jid: String,
+    approve: bool,
+) -> Result<(), String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.respond_group_membership_request(&group_jid, &participant_jid, approve)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn set_group_picture(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    group_jid: String,
+    data_base64: String,
+) -> Result<(), String> {
+    let bytes = decode_b64(&data_base64, "group photo")?;
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.set_group_picture(&group_jid, bytes).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn remove_group_picture(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    group_jid: String,
+) -> Result<(), String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.remove_group_picture(&group_jid).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn revoke_group_invite(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    group_jid: String,
+) -> Result<String, String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.revoke_group_invite(&group_jid).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn join_group_invite(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    invite_or_url: String,
+) -> Result<String, String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.join_group_invite(&invite_or_url).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn check_user(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    query: String,
+) -> Result<Vec<UserCheckResult>, String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.check_user(&query).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn list_communities(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+) -> Result<Vec<CommunityItem>, String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.list_communities().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn create_community(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    name: String,
+    description: Option<String>,
+) -> Result<String, String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.create_community(&name, description.as_deref())
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn create_community_subgroup(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    community_jid: String,
+    subject: String,
+) -> Result<String, String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.create_community_subgroup(&community_jid, &subject)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn deactivate_community(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    community_jid: String,
+) -> Result<(), String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.deactivate_community(&community_jid)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn update_newsletter(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    newsletter_jid: String,
+    name: Option<String>,
+    description: Option<String>,
+) -> Result<(), String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.update_newsletter(&newsletter_jid, name.as_deref(), description.as_deref())
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn delete_newsletter(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    newsletter_jid: String,
+) -> Result<(), String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.delete_newsletter(&newsletter_jid)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn send_newsletter_poll(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    newsletter_jid: String,
+    question: String,
+    options: Vec<String>,
+    multi: bool,
+) -> Result<String, String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.send_newsletter_poll(&newsletter_jid, &question, options, multi)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn pin_message_in_chat(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    chat_jid: String,
+    msg_id: String,
+    from_me: bool,
+    sender_jid: Option<String>,
+    pin: bool,
+    duration_days: Option<u32>,
+) -> Result<(), String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.pin_message_in_chat(&chat_jid, &msg_id, from_me, sender_jid.as_deref(), pin, duration_days)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn get_business_catalog(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    target_jid: Option<String>,
+    visitor_token: Option<String>,
+    after_cursor: Option<String>,
+) -> Result<BusinessStorefrontPayload, String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.get_business_storefront(
+        target_jid.as_deref(),
+        visitor_token.as_deref(),
+        after_cursor.as_deref(),
+    )
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn update_business_profile(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    description: Option<String>,
+    address: Option<String>,
+    email: Option<String>,
+    websites: Option<Vec<String>>,
+) -> Result<(), String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.update_business_profile(description, address, email, websites)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn get_business_order(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    seller_jid: String,
+    order_id: String,
+    token: String,
+) -> Result<OrderDetailsPayload, String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.get_business_order(&seller_jid, &order_id, &token)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn sync_stickers_from_phone(
+    app: AppHandle,
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+) -> Result<usize, String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.sync_stickers_from_phone(&app)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn get_status_thumbnails(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+) -> Result<std::collections::HashMap<String, String>, String> {
+    let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
+    st.get_status_thumbnails().map_err(|e| e.to_string())
 }
 
 fn toggle_main_window(app: &AppHandle) {
@@ -779,8 +1939,19 @@ fn main() {
             delete_message,
             send_image,
             send_video,
+            send_gif,
+            send_video_note,
+            send_sticker,
             send_audio,
             send_document,
+            update_push_name,
+            update_about_text,
+            get_blocklist,
+            block_contact,
+            unblock_contact,
+            set_link_previews_disabled,
+            get_cache_stats,
+            clear_media_cache,
             fetch_link_preview,
             inspect_local_files,
             read_local_preview,
@@ -791,12 +1962,77 @@ fn main() {
             toggle_pin_chat,
             toggle_mute_chat,
             toggle_archive_chat,
+            delete_chat,
+            clear_chat,
+            star_message,
+            list_starred_ids,
+            list_starred_messages,
+            forward_message,
+            vote_poll,
+            set_profile_picture,
+            remove_profile_picture,
+            post_status_text,
+            post_status_media,
+            revoke_status,
+            get_group_info,
+            create_group,
+            update_group_subject,
+            set_group_description,
+            manage_group_participant,
+            leave_group,
+            set_ephemeral,
+            set_chat_locked,
+            list_newsletters,
+            join_newsletter,
+            leave_newsletter,
+            create_newsletter,
+            fetch_newsletter_messages,
+            list_labels,
+            save_label,
+            delete_label,
+            toggle_chat_label,
+            list_quick_replies,
+            save_quick_reply,
+            delete_quick_reply,
+            export_chat,
+            get_autostart,
+            set_autostart,
+            list_chat_shared_items,
+            subscribe_presence,
+            set_typing_state,
+            request_pairing_code,
+            list_synced_stickers,
+            get_frequent_emojis,
             has_app_pin,
             set_app_pin,
             verify_app_pin,
             download_media,
             sync_chat_history,
             mark_read,
+            open_chat_snapshot,
+            set_group_announce,
+            set_group_locked,
+            set_group_membership_approval,
+            get_group_membership_requests,
+            respond_group_membership_request,
+            set_group_picture,
+            remove_group_picture,
+            revoke_group_invite,
+            join_group_invite,
+            check_user,
+            list_communities,
+            create_community,
+            create_community_subgroup,
+            deactivate_community,
+            update_newsletter,
+            delete_newsletter,
+            send_newsletter_poll,
+            pin_message_in_chat,
+            get_business_catalog,
+            update_business_profile,
+            get_business_order,
+            sync_stickers_from_phone,
+            get_status_thumbnails,
             logout
         ])
         .setup(|app| {

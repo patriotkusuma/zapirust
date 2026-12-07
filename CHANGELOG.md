@@ -1,0 +1,39 @@
+# Changelog
+
+## [0.2.0] - 2026-12-08
+
+Major feature, performance, and desktop UI overhaul over `v0.1.1`.
+
+### Appearance, Themes & Multi-Language
+- **5 Original ZapiRust Themes**: Built-in independent theme engine (`Zapi Obsidian`, `Rustacean Forge`, `Electric Cyber`, `Amethyst Dusk`, `Zapi Daylight`) without relying on OS/GTK themes.
+- **Custom Theme Builder**: Pick custom accent, background, sidebar, sent bubble, and received bubble colors live, with reset and JSON theme import/export.
+- **Multi-Language UI (`en`, `id`, `jv`, `ms`, `ja`)**: Instant runtime language switching across navigation, menus, modals, Status, Business Hub, Settings, and date pills.
+- **Chat Appearance**: Configurable message font sizes and custom chat wallpaper styles.
+
+### UI Overhaul & Status Experience
+- **Two-Pane Desktop Settings**: Redesigned Settings modal with category sidebar (`Profile`, `Notifications`, `Appearance`, `Privacy & Safety`, `Storage & System`) and pill toggle switches.
+- **Clean Vector Chrome**: Replaced raw OS emoji chrome in buttons, popovers, folders, badges, and status controls with crisp monochrome SVGs.
+- **Dedicated Status Updates Pane**: Added right-side `Status Updates` workspace (`My Status` + `Recent Updates` grid) with zero-lag embedded `jpeg_thumbnail` peek previews (`get_status_thumbnails`), background color swatches for text statuses, and direct status reply.
+- **Accurate Status Sync Ownership**: Fixed `HistorySync` (`status_v3_messages` and `conversations`) reading both `key.participant` and `web_msg.participant` and validating against self PN/LID so contact statuses never mix into `My Status`.
+
+### Performance, Anti-Hang & Memory
+- **Instant Chat Switching**: Single-IPC `open_chat_snapshot` query (messages + starred + pinned + mark-read), optimistic `.active` row highlight, `DocumentFragment` timeline batching, and `selectSeq` race protection.
+- **Background Throttling & Leak Cleanup**: Added `bg_sync_lock` single-flight guard against parallel `HistorySync` storms, debounced `wa:sync` / `wa:message` / search FTS5 queries, bounded concurrent media/link-preview queues, `releaseMediaElements()` to tear down `<video>`/`<audio>` decoders cleanly, and WebKitGTK 250 MB memory pressure tuning.
+
+### Full Two-Way Sync & Messaging
+- **Bi-Directional App State Sync**: Handled `ArchiveUpdate`, `PinUpdate`, `MuteUpdate`, `StarUpdate`, `MarkChatAsReadUpdate`, `DeleteChatUpdate`, `ClearChatUpdate`, `DeleteMessageForMeUpdate`, `LockChatUpdate`, `FavoritesUpdate`, `CallLogSync`, `GroupUpdate`, `PictureUpdate`, and `UserAboutUpdate`.
+- **Presence & Phone Linking**: Live `Online` / `Last Seen` headers via `Event::Presence` plus 8-digit phone pairing code (`request_pairing_code`).
+- **Interactive Rich Messaging**: Real Poll voting (`vote_poll` + `decrypt_vote_raw`), Pin Message in Chat (`pin_message_in_chat`), Outgoing & Inbound View Once media (`wrap_view_once`), Forward & Starred Messages, Lightbox zoom + Save As, `@mention` & `/quick-reply` autocomplete, interactive Location/Live Location/Contact cards, Find in Chat (`Ctrl+F`), and Chat Export (`.txt` / `.json`).
+- **Media, Voice & Stickers Sync**: Circular Video Notes (PTV), Voice Notes with playback speed (`1x`/`1.5x`/`2x`), and phone Favorite/Recent Stickers sync (`FavoriteStickerUpdate`, `RemoveRecentStickerUpdate`, manual `sync_stickers_from_phone` + history harvester).
+
+### Groups, Communities, Channels & Business
+- **Advanced Group Admin**: Group photo update/remove, rename, description, invite copy/reset/join, promote/demote/kick, announce/locked/membership-approval toggles, pending join request approve/reject, and disappearing messages (`set_ephemeral`).
+- **Communities & Full Channels**: List/create communities and subgroups (`create_community`, `create_community_subgroup`, `deactivate_community`), join/create/edit/delete Newsletters/Channels, send channel polls, and live reaction updates.
+- **Contact Lookup & Labels**: Phone and `@username` verification (`check_user`), Business Labels, Quick Replies (`/`), and `Unread` / `Favorites` quick filters.
+- **WhatsApp Business & Catalog Hub**: Storefront viewer (`get_business_catalog`) with Business Profile, Collections filter, pagination, composer product insert, Edit My Business Profile (`update_business_profile`), Order Inspector (`get_business_order`), and clickable `[Product:]` / `[Order:]` cards in chats.
+
+### Desktop Extras
+- Notification sound chime + toggle, Auto-download media toggle, App PIN lock & Locked Chats folder, Keyboard Shortcuts cheat sheet (`Ctrl+/`), single-instance tray focus, tray unread counter, and OS autostart toggle.
+
+## [0.1.1] - 2026-12-07
+- Grouped WhatsApp-style Status viewer, initial `status_v3_messages` sync, date grouping pills, clickable quoted replies, QR modal reliability fix, and custom toasts/dialogs.

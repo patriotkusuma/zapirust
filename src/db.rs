@@ -17,6 +17,37 @@ pub struct ChatSummary {
     pub pinned: bool,
     pub muted: bool,
     pub archived: bool,
+    pub locked: bool,
+    pub is_favorite: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct OpenChatPayload {
+    pub messages: Vec<MessageItem>,
+    pub starred_ids: Vec<String>,
+    pub pinned_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct LabelItem {
+    pub id: String,
+    pub name: String,
+    pub color: i32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ChatLabelItem {
+    pub label_id: String,
+    pub chat_jid: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct QuickReplyItem {
+    pub id: String,
+    pub shortcut: String,
+    pub message: String,
+    pub keywords: Vec<String>,
+    pub count: i32,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -70,6 +101,15 @@ pub struct CallLogItem {
     pub avatar_url: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct SyncedStickerItem {
+    pub filehash: String,
+    pub is_favorite: bool,
+    pub mime: String,
+    pub data_url: String,
+    pub last_ts: i64,
+}
+
 pub struct AppDb {
     conn: Mutex<Connection>,
 }
@@ -81,6 +121,8 @@ impl AppDb {
             "
             PRAGMA journal_mode = WAL;
             PRAGMA synchronous = NORMAL;
+            PRAGMA busy_timeout = 3000;
+            PRAGMA cache_size = -16000;
             CREATE TABLE IF NOT EXISTS contacts (
                 jid TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
@@ -95,7 +137,9 @@ impl AppDb {
                 unread_count INTEGER NOT NULL DEFAULT 0,
                 pinned INTEGER NOT NULL DEFAULT 0,
                 muted INTEGER NOT NULL DEFAULT 0,
-                archived INTEGER NOT NULL DEFAULT 0
+                archived INTEGER NOT NULL DEFAULT 0,
+                locked INTEGER NOT NULL DEFAULT 0,
+                is_favorite INTEGER NOT NULL DEFAULT 0
             );
             CREATE TABLE IF NOT EXISTS messages (
                 id TEXT NOT NULL,
@@ -131,6 +175,43 @@ impl AppDb {
                 chat_jid UNINDEXED,
                 id UNINDEXED,
                 text
+            );
+            CREATE TABLE IF NOT EXISTS synced_stickers (
+                filehash TEXT PRIMARY KEY,
+                is_favorite INTEGER NOT NULL DEFAULT 0,
+                mime TEXT NOT NULL DEFAULT 'image/webp',
+                data_url TEXT NOT NULL,
+                last_ts INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS starred_messages (
+                chat_jid TEXT NOT NULL,
+                msg_id TEXT NOT NULL,
+                starred_ts INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (chat_jid, msg_id)
+            );
+            CREATE TABLE IF NOT EXISTS labels (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                color INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS chat_labels (
+                label_id TEXT NOT NULL,
+                chat_jid TEXT NOT NULL,
+                PRIMARY KEY (label_id, chat_jid)
+            );
+            CREATE TABLE IF NOT EXISTS quick_replies (
+                id TEXT PRIMARY KEY,
+                shortcut TEXT NOT NULL,
+                message TEXT NOT NULL,
+                keywords TEXT NOT NULL DEFAULT '[]',
+                count INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS pinned_messages (
+                chat_jid TEXT NOT NULL,
+                msg_id TEXT NOT NULL,
+                pinned_by TEXT NOT NULL DEFAULT '',
+                pinned_ts INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (chat_jid, msg_id)
             );
             ",
         )
@@ -561,6 +642,15 @@ impl AppDb {
         Ok(())
     }
 
+    pub fn set_chat_locked(&self, jid: &str, locked: bool) -> anyhow::Result<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        conn.execute(
+            "UPDATE chats SET locked = ?2 WHERE jid = ?1",
+            params![jid, if locked { 1 } else { 0 }],
+        )?;
+        Ok(())
+    }
+
     pub fn is_chat_muted(&self, jid: &str) -> bool {
         let Ok(conn) = self.conn.lock() else {
             return false;
@@ -587,15 +677,18 @@ impl AppDb {
 
         let cat_filter = match category.unwrap_or("chats") {
             "channels" => "c.jid LIKE '%@newsletter'",
-            "archived" => "c.archived = 1 AND c.jid NOT LIKE '%@newsletter' AND c.jid != 'status@broadcast'",
-            _ => "c.archived = 0 AND c.jid NOT LIKE '%@newsletter' AND c.jid != 'status@broadcast'",
+            "locked" => "c.locked = 1 AND c.jid NOT LIKE '%@newsletter' AND c.jid != 'status@broadcast'",
+            "archived" => "c.archived = 1 AND c.locked = 0 AND c.jid NOT LIKE '%@newsletter' AND c.jid != 'status@broadcast'",
+            "unread" => "c.unread_count > 0 AND c.locked = 0 AND c.archived = 0 AND c.jid NOT LIKE '%@newsletter' AND c.jid != 'status@broadcast'",
+            "favorites" => "c.is_favorite = 1 AND c.locked = 0 AND c.jid NOT LIKE '%@newsletter' AND c.jid != 'status@broadcast'",
+            _ => "c.archived = 0 AND c.locked = 0 AND c.jid NOT LIKE '%@newsletter' AND c.jid != 'status@broadcast'",
         };
 
         let mut chats = Vec::new();
         if let Some(pat) = pattern {
             let sql = format!(
                 "
-                SELECT c.jid, c.name, c.last_message, c.last_ts, c.unread_count, ct.avatar_url, c.pinned, c.muted, c.archived
+                SELECT c.jid, c.name, c.last_message, c.last_ts, c.unread_count, ct.avatar_url, c.pinned, c.muted, c.archived, c.locked, c.is_favorite
                 FROM chats c
                 LEFT JOIN contacts ct ON ct.jid = c.jid
                 WHERE ({cat_filter}) AND (c.name LIKE ?1 OR c.jid LIKE ?1)
@@ -611,7 +704,7 @@ impl AppDb {
         } else {
             let sql = format!(
                 "
-                SELECT c.jid, c.name, c.last_message, c.last_ts, c.unread_count, ct.avatar_url, c.pinned, c.muted, c.archived
+                SELECT c.jid, c.name, c.last_message, c.last_ts, c.unread_count, ct.avatar_url, c.pinned, c.muted, c.archived, c.locked, c.is_favorite
                 FROM chats c
                 LEFT JOIN contacts ct ON ct.jid = c.jid
                 WHERE {cat_filter}
@@ -633,7 +726,8 @@ impl AppDb {
         let mut stmt = conn.prepare(
             "
             SELECT m.id, m.chat_jid, m.sender_jid,
-                   COALESCE(ct.name, m.sender_name), m.from_me, m.text, m.ts,
+                   CASE WHEN m.from_me = 1 THEN 'You' ELSE COALESCE(ct.name, m.sender_name) END,
+                   m.from_me, m.text, m.ts,
                    m.msg_type, m.edited, m.receipt_status, m.reactions, m.poll_options,
                    m.quoted_id, m.quoted_sender, m.quoted_text, m.media_mime
             FROM messages m
@@ -937,10 +1031,688 @@ impl AppDb {
             DELETE FROM chats;
             DELETE FROM contacts;
             DELETE FROM call_logs;
+            DELETE FROM synced_stickers;
+            DELETE FROM starred_messages;
+            DELETE FROM labels;
+            DELETE FROM chat_labels;
+            DELETE FROM quick_replies;
+            DELETE FROM pinned_messages;
             ",
         )?;
         Ok(())
     }
+
+    pub fn upsert_synced_sticker(
+        &self,
+        filehash: &str,
+        is_favorite: bool,
+        mime: &str,
+        data_url: &str,
+        last_ts: i64,
+    ) -> anyhow::Result<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let fav = if is_favorite { 1 } else { 0 };
+        conn.execute(
+            "
+            INSERT INTO synced_stickers (filehash, is_favorite, mime, data_url, last_ts)
+            VALUES (?1, ?2, ?3, ?4, ?5)
+            ON CONFLICT(filehash) DO UPDATE SET
+                is_favorite = excluded.is_favorite,
+                mime = excluded.mime,
+                data_url = CASE WHEN excluded.data_url != '' THEN excluded.data_url ELSE synced_stickers.data_url END,
+                last_ts = MAX(synced_stickers.last_ts, excluded.last_ts)
+            ",
+            params![filehash, fav, mime, data_url, last_ts],
+        )?;
+        Ok(())
+    }
+
+    pub fn remove_synced_sticker(&self, filehash: &str) -> anyhow::Result<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        conn.execute(
+            "DELETE FROM synced_stickers WHERE filehash = ?1 AND is_favorite = 0",
+            params![filehash],
+        )?;
+        Ok(())
+    }
+
+    pub fn has_synced_sticker(&self, filehash: &str) -> bool {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        conn.query_row(
+            "SELECT 1 FROM synced_stickers WHERE filehash = ?1 AND data_url != '' LIMIT 1",
+            params![filehash],
+            |_| Ok(true),
+        )
+        .unwrap_or(false)
+    }
+
+    pub fn list_synced_stickers(&self, limit: u32) -> anyhow::Result<Vec<SyncedStickerItem>> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let mut stmt = conn.prepare(
+            "
+            SELECT filehash, is_favorite, mime, data_url, last_ts
+            FROM synced_stickers
+            WHERE data_url != ''
+            ORDER BY is_favorite DESC, last_ts DESC
+            LIMIT ?1
+            ",
+        )?;
+        let rows = stmt.query_map(params![limit], |row| {
+            Ok(SyncedStickerItem {
+                filehash: row.get(0)?,
+                is_favorite: row.get::<_, i64>(1)? != 0,
+                mime: row.get(2)?,
+                data_url: row.get(3)?,
+                last_ts: row.get(4)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    pub fn set_message_starred(
+        &self,
+        chat_jid: &str,
+        msg_id: &str,
+        starred: bool,
+        ts: i64,
+    ) -> anyhow::Result<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        if starred {
+            conn.execute(
+                "INSERT OR REPLACE INTO starred_messages (chat_jid, msg_id, starred_ts) VALUES (?1, ?2, ?3)",
+                params![chat_jid, msg_id, ts],
+            )?;
+        } else {
+            conn.execute(
+                "DELETE FROM starred_messages WHERE chat_jid = ?1 AND msg_id = ?2",
+                params![chat_jid, msg_id],
+            )?;
+        }
+        Ok(())
+    }
+
+    pub fn list_starred_ids(&self, chat_jid: &str) -> anyhow::Result<Vec<String>> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let mut stmt = conn.prepare("SELECT msg_id FROM starred_messages WHERE chat_jid = ?1")?;
+        let rows = stmt.query_map(params![chat_jid], |r| r.get(0))?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    pub fn list_starred_messages(&self, limit: u32) -> anyhow::Result<Vec<MessageItem>> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let mut stmt = conn.prepare(
+            "
+            SELECT m.id, m.chat_jid, m.sender_jid, m.sender_name, m.from_me, m.text, m.ts,
+                   m.msg_type, m.edited, m.receipt_status, m.reactions, m.poll_options,
+                   m.quoted_id, m.quoted_sender, m.quoted_text, m.media_mime
+            FROM starred_messages s
+            JOIN messages m ON m.chat_jid = s.chat_jid AND m.id = s.msg_id
+            ORDER BY s.starred_ts DESC, m.ts DESC
+            LIMIT ?1
+            ",
+        )?;
+        let rows = stmt.query_map(params![limit], |row| {
+            Ok(MessageItem {
+                id: row.get(0)?,
+                chat_jid: row.get(1)?,
+                sender_jid: row.get(2)?,
+                sender_name: row.get(3)?,
+                from_me: row.get::<_, i64>(4)? != 0,
+                text: row.get(5)?,
+                ts: row.get(6)?,
+                msg_type: row.get(7)?,
+                edited: row.get::<_, i64>(8)? != 0,
+                receipt_status: row.get(9)?,
+                reactions_json: row.get(10)?,
+                poll_options_json: row.get(11)?,
+                quoted_id: row.get(12)?,
+                quoted_sender: row.get(13)?,
+                quoted_text: row.get(14)?,
+                media_mime: row.get(15)?,
+                media_proto: None,
+            })
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    pub fn update_poll_options(
+        &self,
+        chat_jid: &str,
+        msg_id: &str,
+        poll_options_json: &str,
+    ) -> anyhow::Result<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        conn.execute(
+            "UPDATE messages SET poll_options = ?3 WHERE chat_jid = ?1 AND id = ?2",
+            params![chat_jid, msg_id, poll_options_json],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_chat_unread(&self, chat_jid: &str, unread: i64) -> anyhow::Result<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        conn.execute(
+            "UPDATE chats SET unread_count = ?2 WHERE jid = ?1",
+            params![chat_jid, unread.max(0)],
+        )?;
+        Ok(())
+    }
+
+    pub fn clear_chat_messages(&self, chat_jid: &str, keep_starred: bool) -> anyhow::Result<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        if keep_starred {
+            conn.execute(
+                "DELETE FROM messages WHERE chat_jid = ?1 AND NOT EXISTS (SELECT 1 FROM starred_messages s WHERE s.chat_jid = messages.chat_jid AND s.msg_id = messages.id)",
+                params![chat_jid],
+            )?;
+            conn.execute(
+                "DELETE FROM messages_fts WHERE chat_jid = ?1",
+                params![chat_jid],
+            )?;
+        } else {
+            conn.execute("DELETE FROM messages WHERE chat_jid = ?1", params![chat_jid])?;
+            conn.execute("DELETE FROM messages_fts WHERE chat_jid = ?1", params![chat_jid])?;
+            conn.execute("DELETE FROM starred_messages WHERE chat_jid = ?1", params![chat_jid])?;
+        }
+        conn.execute(
+            "UPDATE chats SET last_message = '', unread_count = 0 WHERE jid = ?1",
+            params![chat_jid],
+        )?;
+        Ok(())
+    }
+
+    pub fn delete_chat(&self, chat_jid: &str) -> anyhow::Result<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        conn.execute("DELETE FROM messages WHERE chat_jid = ?1", params![chat_jid])?;
+        conn.execute("DELETE FROM messages_fts WHERE chat_jid = ?1", params![chat_jid])?;
+        conn.execute("DELETE FROM starred_messages WHERE chat_jid = ?1", params![chat_jid])?;
+        conn.execute("DELETE FROM pinned_messages WHERE chat_jid = ?1", params![chat_jid])?;
+        conn.execute("DELETE FROM chat_labels WHERE chat_jid = ?1", params![chat_jid])?;
+        conn.execute("DELETE FROM chats WHERE jid = ?1", params![chat_jid])?;
+        Ok(())
+    }
+
+    pub fn get_message_by_id(
+        &self,
+        chat_jid: &str,
+        msg_id: &str,
+    ) -> anyhow::Result<Option<MessageItem>> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let mut stmt = conn.prepare(
+            "
+            SELECT id, chat_jid, sender_jid, sender_name, from_me, text, ts,
+                   msg_type, edited, receipt_status, reactions, poll_options,
+                   quoted_id, quoted_sender, quoted_text, media_mime, media_proto
+            FROM messages
+            WHERE chat_jid = ?1 AND id = ?2
+            LIMIT 1
+            ",
+        )?;
+        let mut rows = stmt.query(params![chat_jid, msg_id])?;
+        if let Some(row) = rows.next()? {
+            return Ok(Some(MessageItem {
+                id: row.get(0)?,
+                chat_jid: row.get(1)?,
+                sender_jid: row.get(2)?,
+                sender_name: row.get(3)?,
+                from_me: row.get::<_, i64>(4)? != 0,
+                text: row.get(5)?,
+                ts: row.get(6)?,
+                msg_type: row.get(7)?,
+                edited: row.get::<_, i64>(8)? != 0,
+                receipt_status: row.get(9)?,
+                reactions_json: row.get(10)?,
+                poll_options_json: row.get(11)?,
+                quoted_id: row.get(12)?,
+                quoted_sender: row.get(13)?,
+                quoted_text: row.get(14)?,
+                media_mime: row.get(15)?,
+                media_proto: row.get(16)?,
+            }));
+        }
+        Ok(None)
+    }
+
+    pub fn list_chat_shared_items(&self, chat_jid: &str, limit: u32) -> anyhow::Result<Vec<MessageItem>> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let mut stmt = conn.prepare(
+            "
+            SELECT id, chat_jid, sender_jid, sender_name, from_me, text, ts,
+                   msg_type, edited, receipt_status, reactions, poll_options,
+                   quoted_id, quoted_sender, quoted_text, media_mime
+            FROM messages
+            WHERE chat_jid = ?1
+              AND (msg_type IN ('image', 'video', 'gif', 'ptv', 'audio', 'document')
+                   OR text LIKE '%http://%'
+                   OR text LIKE '%https://%')
+            ORDER BY ts DESC
+            LIMIT ?2
+            ",
+        )?;
+        let rows = stmt.query_map(params![chat_jid, limit], |row| {
+            Ok(MessageItem {
+                id: row.get(0)?,
+                chat_jid: row.get(1)?,
+                sender_jid: row.get(2)?,
+                sender_name: row.get(3)?,
+                from_me: row.get::<_, i64>(4)? != 0,
+                text: row.get(5)?,
+                ts: row.get(6)?,
+                msg_type: row.get(7)?,
+                edited: row.get::<_, i64>(8)? != 0,
+                receipt_status: row.get(9)?,
+                reactions_json: row.get(10)?,
+                poll_options_json: row.get(11)?,
+                quoted_id: row.get(12)?,
+                quoted_sender: row.get(13)?,
+                quoted_text: row.get(14)?,
+                media_mime: row.get(15)?,
+                media_proto: None,
+            })
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    pub fn get_frequent_emojis(&self, limit: usize) -> anyhow::Result<Vec<String>> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let mut stmt = conn.prepare(
+            "SELECT text, reactions FROM messages WHERE from_me = 1 OR reactions LIKE '%\"me\"%' ORDER BY ts DESC LIMIT 250",
+        )?;
+        let mut counts: HashMap<String, usize> = HashMap::new();
+        let rows = stmt.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?;
+        for res in rows.flatten() {
+            let (text, reactions) = res;
+            for ch in text.chars() {
+                if is_common_emoji(ch) {
+                    *counts.entry(ch.to_string()).or_insert(0) += 1;
+                }
+            }
+            if let Ok(map) = serde_json::from_str::<HashMap<String, Vec<String>>>(&reactions) {
+                for (emoji, senders) in map {
+                    if senders.iter().any(|s| s == "me") {
+                        *counts.entry(emoji).or_insert(0) += 2;
+                    }
+                }
+            }
+        }
+        let mut pairs: Vec<(String, usize)> = counts.into_iter().collect();
+        pairs.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        Ok(pairs.into_iter().take(limit).map(|(e, _)| e).collect())
+    }
+
+    pub fn upsert_label(&self, id: &str, name: &str, color: i32) -> anyhow::Result<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        conn.execute(
+            "INSERT INTO labels (id, name, color) VALUES (?1, ?2, ?3)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, color = excluded.color",
+            params![id, name, color],
+        )?;
+        Ok(())
+    }
+
+    pub fn delete_label_local(&self, id: &str) -> anyhow::Result<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        conn.execute("DELETE FROM labels WHERE id = ?1", params![id])?;
+        conn.execute("DELETE FROM chat_labels WHERE label_id = ?1", params![id])?;
+        Ok(())
+    }
+
+    pub fn list_labels(&self) -> anyhow::Result<Vec<LabelItem>> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let mut stmt = conn.prepare("SELECT id, name, color FROM labels ORDER BY name COLLATE NOCASE ASC")?;
+        let rows = stmt.query_map([], |row| {
+            Ok(LabelItem {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                color: row.get(2)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    pub fn set_chat_label(&self, label_id: &str, chat_jid: &str, labeled: bool) -> anyhow::Result<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        if labeled {
+            conn.execute(
+                "INSERT OR IGNORE INTO chat_labels (label_id, chat_jid) VALUES (?1, ?2)",
+                params![label_id, chat_jid],
+            )?;
+        } else {
+            conn.execute(
+                "DELETE FROM chat_labels WHERE label_id = ?1 AND chat_jid = ?2",
+                params![label_id, chat_jid],
+            )?;
+        }
+        Ok(())
+    }
+
+    pub fn list_chat_labels(&self) -> anyhow::Result<Vec<ChatLabelItem>> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let mut stmt = conn.prepare("SELECT label_id, chat_jid FROM chat_labels")?;
+        let rows = stmt.query_map([], |row| {
+            Ok(ChatLabelItem {
+                label_id: row.get(0)?,
+                chat_jid: row.get(1)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    pub fn upsert_quick_reply(
+        &self,
+        id: &str,
+        shortcut: &str,
+        message: &str,
+        keywords: &[String],
+        count: i32,
+    ) -> anyhow::Result<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let kw_json = serde_json::to_string(keywords).unwrap_or_else(|_| "[]".to_string());
+        conn.execute(
+            "INSERT INTO quick_replies (id, shortcut, message, keywords, count)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(id) DO UPDATE SET
+                 shortcut = excluded.shortcut,
+                 message = excluded.message,
+                 keywords = excluded.keywords,
+                 count = excluded.count",
+            params![id, shortcut, message, kw_json, count],
+        )?;
+        Ok(())
+    }
+
+    pub fn delete_quick_reply_local(&self, id: &str) -> anyhow::Result<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        conn.execute("DELETE FROM quick_replies WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
+    pub fn list_quick_replies(&self) -> anyhow::Result<Vec<QuickReplyItem>> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let mut stmt = conn.prepare(
+            "SELECT id, shortcut, message, keywords, count FROM quick_replies ORDER BY shortcut COLLATE NOCASE ASC",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            let kw_raw: String = row.get(3)?;
+            let keywords: Vec<String> = serde_json::from_str(&kw_raw).unwrap_or_default();
+            Ok(QuickReplyItem {
+                id: row.get(0)?,
+                shortcut: row.get(1)?,
+                message: row.get(2)?,
+                keywords,
+                count: row.get(4)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    pub fn export_chat_messages(
+        &self,
+        chat_jid: &str,
+        limit: u32,
+    ) -> anyhow::Result<(String, Vec<MessageItem>)> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let chat_name: String = conn
+            .query_row(
+                "SELECT COALESCE(ct.name, c.name) FROM chats c LEFT JOIN contacts ct ON ct.jid = c.jid WHERE c.jid = ?1",
+                params![chat_jid],
+                |r| r.get(0),
+            )
+            .unwrap_or_else(|_| short_jid(chat_jid).to_string());
+        let mut stmt = conn.prepare(
+            "
+            SELECT id, chat_jid, sender_jid, sender_name, from_me, text, ts,
+                   msg_type, edited, receipt_status, reactions, poll_options,
+                   quoted_id, quoted_sender, quoted_text, media_mime
+            FROM messages
+            WHERE chat_jid = ?1
+            ORDER BY ts DESC
+            LIMIT ?2
+            ",
+        )?;
+        let rows = stmt.query_map(params![chat_jid, limit], |row| {
+            Ok(MessageItem {
+                id: row.get(0)?,
+                chat_jid: row.get(1)?,
+                sender_jid: row.get(2)?,
+                sender_name: row.get(3)?,
+                from_me: row.get::<_, i64>(4)? != 0,
+                text: row.get(5)?,
+                ts: row.get(6)?,
+                msg_type: row.get(7)?,
+                edited: row.get::<_, i64>(8)? != 0,
+                receipt_status: row.get(9)?,
+                reactions_json: row.get(10)?,
+                poll_options_json: row.get(11)?,
+                quoted_id: row.get(12)?,
+                quoted_sender: row.get(13)?,
+                quoted_text: row.get(14)?,
+                media_mime: row.get(15)?,
+                media_proto: None,
+            })
+        })?;
+        let mut items: Vec<MessageItem> = rows.collect::<Result<Vec<_>, _>>()?;
+        items.reverse();
+        Ok((chat_name, items))
+    }
+
+    pub fn open_chat_snapshot(&self, chat_jid: &str, limit: u32) -> anyhow::Result<OpenChatPayload> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let _ = conn.execute("UPDATE chats SET unread_count = 0 WHERE jid = ?1", params![chat_jid]);
+
+        let mut stmt = conn.prepare(
+            "
+            SELECT id, chat_jid, sender_jid, sender_name, from_me, text, ts,
+                   msg_type, edited, receipt_status, reactions, poll_options,
+                   quoted_id, quoted_sender, quoted_text, media_mime
+            FROM messages
+            WHERE chat_jid = ?1
+            ORDER BY ts DESC
+            LIMIT ?2
+            ",
+        )?;
+        let rows = stmt.query_map(params![chat_jid, limit], |row| {
+            Ok(MessageItem {
+                id: row.get(0)?,
+                chat_jid: row.get(1)?,
+                sender_jid: row.get(2)?,
+                sender_name: row.get(3)?,
+                from_me: row.get::<_, i64>(4)? != 0,
+                text: row.get(5)?,
+                ts: row.get(6)?,
+                msg_type: row.get(7)?,
+                edited: row.get::<_, i64>(8)? != 0,
+                receipt_status: row.get(9)?,
+                reactions_json: row.get(10)?,
+                poll_options_json: row.get(11)?,
+                quoted_id: row.get(12)?,
+                quoted_sender: row.get(13)?,
+                quoted_text: row.get(14)?,
+                media_mime: row.get(15)?,
+                media_proto: None,
+            })
+        })?;
+        let mut messages: Vec<MessageItem> = rows.collect::<Result<Vec<_>, _>>()?;
+        messages.reverse();
+
+        let mut star_stmt = conn.prepare("SELECT msg_id FROM starred_messages WHERE chat_jid = ?1")?;
+        let starred_ids: Vec<String> = star_stmt
+            .query_map(params![chat_jid], |r| r.get(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let mut pin_stmt = conn.prepare(
+            "SELECT msg_id FROM pinned_messages WHERE chat_jid = ?1 ORDER BY pinned_ts DESC",
+        )?;
+        let pinned_ids: Vec<String> = pin_stmt
+            .query_map(params![chat_jid], |r| r.get(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+
+        Ok(OpenChatPayload {
+            messages,
+            starred_ids,
+            pinned_ids,
+        })
+    }
+
+    pub fn set_favorites(&self, fav_jids: &[String]) -> anyhow::Result<()> {
+        let mut conn = self.conn.lock().expect("db mutex poisoned");
+        let tx = conn.transaction()?;
+        tx.execute("UPDATE chats SET is_favorite = 0 WHERE is_favorite = 1", [])?;
+        {
+            let mut stmt = tx.prepare("UPDATE chats SET is_favorite = 1 WHERE jid = ?1")?;
+            for jid in fav_jids {
+                stmt.execute(params![jid])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn set_pinned_message(
+        &self,
+        chat_jid: &str,
+        msg_id: &str,
+        pinned: bool,
+        pinned_by: &str,
+        ts: i64,
+    ) -> anyhow::Result<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        if pinned {
+            conn.execute(
+                "INSERT INTO pinned_messages (chat_jid, msg_id, pinned_by, pinned_ts) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT(chat_jid, msg_id) DO UPDATE SET pinned_by = excluded.pinned_by, pinned_ts = excluded.pinned_ts",
+                params![chat_jid, msg_id, pinned_by, ts],
+            )?;
+        } else {
+            conn.execute(
+                "DELETE FROM pinned_messages WHERE chat_jid = ?1 AND msg_id = ?2",
+                params![chat_jid, msg_id],
+            )?;
+        }
+        Ok(())
+    }
+
+    #[allow(dead_code)]
+    pub fn list_pinned_ids(&self, chat_jid: &str) -> anyhow::Result<Vec<String>> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let mut stmt = conn.prepare(
+            "SELECT msg_id FROM pinned_messages WHERE chat_jid = ?1 ORDER BY pinned_ts DESC",
+        )?;
+        let rows = stmt.query_map(params![chat_jid], |r| r.get(0))?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    pub fn list_sticker_message_protos(&self, limit: u32) -> anyhow::Result<Vec<(String, String, i64, Vec<u8>)>> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let mut stmt = conn.prepare(
+            "
+            SELECT chat_jid, id, ts, media_proto
+            FROM messages
+            WHERE msg_type = 'sticker' AND media_proto IS NOT NULL
+            ORDER BY ts DESC
+            LIMIT ?1
+            ",
+        )?;
+        let rows = stmt.query_map(params![limit], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, i64>(2)?,
+                row.get::<_, Vec<u8>>(3)?,
+            ))
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    pub fn list_status_media_protos(&self, limit: u32) -> anyhow::Result<Vec<(String, Vec<u8>)>> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let mut stmt = conn.prepare(
+            "
+            SELECT id, media_proto
+            FROM messages
+            WHERE chat_jid = 'status@broadcast' AND media_proto IS NOT NULL
+            ORDER BY ts DESC
+            LIMIT ?1
+            ",
+        )?;
+        let rows = stmt.query_map(params![limit], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?))
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    pub fn update_message_reactions_json(
+        &self,
+        chat_jid: &str,
+        msg_id: &str,
+        reactions_json: &str,
+    ) -> anyhow::Result<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        conn.execute(
+            "UPDATE messages SET reactions = ?3 WHERE chat_jid = ?1 AND id = ?2",
+            params![chat_jid, msg_id, reactions_json],
+        )?;
+        Ok(())
+    }
+
+    pub fn repair_status_ownership(
+        &self,
+        own_pn_user: Option<&str>,
+        own_lid_user: Option<&str>,
+    ) -> anyhow::Result<usize> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let mut stmt = conn.prepare(
+            "SELECT id, sender_jid, from_me FROM messages WHERE chat_jid = 'status@broadcast'",
+        )?;
+        let rows: Vec<(String, String, i64)> = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<Result<Vec<_>, _>>()?;
+        drop(stmt);
+
+        let mut fixed = 0usize;
+        for (id, sender_jid, from_me_i) in rows {
+            if sender_jid == "me" || sender_jid == "status@broadcast" || sender_jid.trim().is_empty() {
+                continue;
+            }
+            let user_part = sender_jid
+                .split('@')
+                .next()
+                .unwrap_or("")
+                .split(':')
+                .next()
+                .unwrap_or("");
+            let is_lid = sender_jid.ends_with("@lid");
+            let matches_self = if is_lid {
+                own_lid_user.is_some_and(|u| u == user_part)
+            } else {
+                own_pn_user.is_some_and(|u| u == user_part)
+            };
+            if from_me_i != 0 && !matches_self {
+                conn.execute(
+                    "UPDATE messages SET from_me = 0 WHERE chat_jid = 'status@broadcast' AND id = ?1",
+                    params![id],
+                )?;
+                fixed += 1;
+            } else if from_me_i == 0 && matches_self {
+                conn.execute(
+                    "UPDATE messages SET from_me = 1, sender_jid = 'me', sender_name = 'You' WHERE chat_jid = 'status@broadcast' AND id = ?1",
+                    params![id],
+                )?;
+                fixed += 1;
+            }
+        }
+        Ok(fixed)
+    }
+}
+
+fn is_common_emoji(ch: char) -> bool {
+    let cp = ch as u32;
+    matches!(
+        cp,
+        0x1F300..=0x1FAFF | 0x2600..=0x27BF
+    )
 }
 
 fn migrate_messages_columns(conn: &Connection) -> anyhow::Result<()> {
@@ -994,6 +1766,12 @@ fn migrate_chats_columns(conn: &Connection) -> anyhow::Result<()> {
     if !cols.contains("archived") {
         conn.execute("ALTER TABLE chats ADD COLUMN archived INTEGER NOT NULL DEFAULT 0", [])?;
     }
+    if !cols.contains("locked") {
+        conn.execute("ALTER TABLE chats ADD COLUMN locked INTEGER NOT NULL DEFAULT 0", [])?;
+    }
+    if !cols.contains("is_favorite") {
+        conn.execute("ALTER TABLE chats ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0", [])?;
+    }
     Ok(())
 }
 
@@ -1008,6 +1786,8 @@ fn map_chat_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ChatSummary> {
         pinned: row.get::<_, i64>(6)? != 0,
         muted: row.get::<_, i64>(7)? != 0,
         archived: row.get::<_, i64>(8)? != 0,
+        locked: row.get::<_, i64>(9)? != 0,
+        is_favorite: row.get::<_, i64>(10)? != 0,
     })
 }
 
