@@ -25,6 +25,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "category": "SocialNetworking",
+    "shortDescription": "Lightweight native WhatsApp desktop client",
+    "longDescription": "ZapiRust is a fast, multi-account native WhatsApp desktop client built with Rust, Tauri v2, SQLite FTS5, and whatsapp-rust.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

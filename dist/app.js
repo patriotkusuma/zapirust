@@ -61,6 +61,7 @@ const el = {
   qrContainer: document.getElementById("qr-container"),
   newChatBtn: document.getElementById("new-chat-btn"),
   contactsBtn: document.getElementById("contacts-btn"),
+  themeBtn: document.getElementById("theme-btn"),
   pinLockBtn: document.getElementById("pin-lock-btn"),
   logoutBtn: document.getElementById("logout-btn"),
   newChatModal: document.getElementById("new-chat-modal"),
@@ -2204,6 +2205,85 @@ document.addEventListener("contextmenu", (e) => {
   const y = Math.min(e.clientY, window.innerHeight - mh - 8);
   ctxMenu.style.left = `${Math.max(4, x)}px`;
   ctxMenu.style.top = `${Math.max(4, y)}px`;
+});
+
+const THEME_KEY = "zapirust:theme";
+const SUN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+const MOON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
+function applyTheme(theme) {
+  const next = theme === "light" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem(THEME_KEY, next);
+  if (el.themeBtn) {
+    el.themeBtn.innerHTML = next === "light" ? MOON_SVG : SUN_SVG;
+    el.themeBtn.title = next === "light" ? "Switch to Dark theme" : "Switch to Light theme";
+  }
+}
+
+applyTheme(localStorage.getItem(THEME_KEY) || "dark");
+if (el.themeBtn) {
+  el.themeBtn.addEventListener("click", () => {
+    const cur = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+    applyTheme(cur === "light" ? "dark" : "light");
+  });
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    ctxMenu.classList.add("hidden");
+    if (!el.mediaPreviewModal.classList.contains("hidden")) {
+      closeMediaPreview();
+      return;
+    }
+    for (const m of [el.newChatModal, el.locModal, el.pollModal, el.addAccountModal, el.contactsModal]) {
+      if (m && !m.classList.contains("hidden")) {
+        m.classList.add("hidden");
+        return;
+      }
+    }
+    if (state.replyTo) {
+      setReplyTarget(null);
+      return;
+    }
+    if (state.editingMsg) {
+      setEditTarget(null);
+      el.msgInput.value = "";
+      autoResizeComposer();
+      return;
+    }
+  }
+
+  if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "k" || e.key.toLowerCase() === "f")) {
+    e.preventDefault();
+    el.searchInput.focus();
+    el.searchInput.select();
+    return;
+  }
+
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "n") {
+    e.preventDefault();
+    el.newChatBtn.click();
+    return;
+  }
+
+  if ((e.ctrlKey || e.metaKey) && e.key >= "1" && e.key <= "9") {
+    const idx = Number(e.key) - 1;
+    if (state.accounts && state.accounts[idx]) {
+      e.preventDefault();
+      switchToAccount(state.accounts[idx].id);
+    }
+    return;
+  }
+
+  if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown") && state.chats.length > 0) {
+    e.preventDefault();
+    const curIdx = state.chats.findIndex((c) => c.jid === state.activeJid);
+    const delta = e.key === "ArrowDown" ? 1 : -1;
+    const nextIdx = curIdx < 0 ? 0 : (curIdx + delta + state.chats.length) % state.chats.length;
+    const target = state.chats[nextIdx];
+    if (target) selectChat(target.jid, target.name, target.avatar_url, target);
+  }
 });
 
 init();
