@@ -2,10 +2,11 @@
   <img src="icons/128x128@2x.png" alt="ZapiRust Logo" width="96" height="96" />
   <h1>ZapiRust</h1>
   <p>
-    <strong>Lightweight native WhatsApp desktop client built with Rust, Tauri v2, SQLite, and <code>whatsapp-rust</code>.</strong><br />
+    <strong>Lightweight native WhatsApp desktop client built with Rust, Tauri v2, SQLite, and <a href="https://github.com/oxidezap/whatsapp-rust">whatsapp-rust</a>.</strong><br />
     Multi-account, fast, zero Electron bloat.
   </p>
   <p>
+    <a href="https://github.com/oxidezap/whatsapp-rust"><img src="https://img.shields.io/badge/Core-oxidezap%2Fwhatsapp--rust-16A34A?logo=rust" alt="Core: oxidezap/whatsapp-rust" /></a>
     <img src="https://img.shields.io/badge/Rust-2021-orange?logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri" alt="Tauri v2" />
     <img src="https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite" alt="SQLite FTS5" />
