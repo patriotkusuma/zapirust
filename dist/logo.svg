@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="linear-gradient-1" x1="124" y1="124" x2="4" y2="4" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#25d366"/>
+      <stop offset="1" stop-color="#007a60"/>
+    </linearGradient>
+  </defs>
+  <title>Untitled-1</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path id="bg-squircle" d="M32 4 L96 4 C111.464 4 124 16.536 124 32 L124 96 C124 111.464 111.464 124 96 124 L32 124 C16.536 124 4 111.464 4 96 L4 32 C4 16.536 16.536 4 32 4 Z" fill="url(#linear-gradient-1)" stroke="#00e699" stroke-width="2" stroke-miterlimit="10"/>
+    <path id="chat-bubble" d="M64 24 C41 24 24 40 24 60 C24 70 28 79 35 85 L28 102 L47 94 C52 96 58 97 64 97 C87 97 104 81 104 60 C104 40 87 24 64 24 Z" fill="#ffffff"/>
+    <polygon id="zap-bolt" points="69,36 47,64 62,64 57,86 81,56 66,56" fill="#00a884"/>
+  </g>
+</svg>

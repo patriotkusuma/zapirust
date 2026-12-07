@@ -1,0 +1,24 @@
+# Build artifacts
+/target
+Cargo.lock.bak
+
+# Local app data & WhatsApp sessions (never commit personal data)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+accounts/
+accounts.json
+session/
+wa-session/
+
+# Unused scaffold
+/src-tauri
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
