@@ -162,13 +162,20 @@ pub async fn fetch_preview(url: String) -> Option<LinkPreview> {
 
     {
         let mut guard = cache().lock().await;
-        if guard.len() > 300 {
+        if guard.len() > 150 {
             guard.clear();
         }
         guard.insert(trimmed, fetched.clone());
     }
 
     fetched
+}
+
+pub async fn clear_cache() -> usize {
+    let mut guard = cache().lock().await;
+    let count = guard.len();
+    guard.clear();
+    count
 }
 
 async fn fetch_preview_uncached(url: &str, host: &str) -> Option<LinkPreview> {

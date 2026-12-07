@@ -13,6 +13,8 @@ const state = {
   searchHits: [],
   activeJid: null,
   activeChat: null,
+  hibernatedJid: null,
+  hibernatedChat: null,
   searchQuery: "",
   replyTo: null,
   editingMsg: null,
@@ -162,6 +164,9 @@ const el = {
   setBlocklist: document.getElementById("set-blocklist"),
   setCacheStats: document.getElementById("set-cache-stats"),
   setClearCache: document.getElementById("set-clear-cache"),
+  setRamStats: document.getElementById("set-ram-stats"),
+  setOptimizeRam: document.getElementById("set-optimize-ram"),
+  setRamHibernate: document.getElementById("set-ram-hibernate"),
   setThemeToggle: document.getElementById("set-theme-toggle"),
   setLanguage: document.getElementById("set-language"),
   setThemeGrid: document.getElementById("set-theme-grid"),
@@ -654,6 +659,20 @@ const I18N = {
     "settings.system.shortcuts": "Keyboard Shortcuts",
     "settings.system.shortcutsSub": "Press Ctrl+/ anywhere to inspect shortcuts",
     "settings.system.shortcutsBtn": "View Shortcuts",
+    "settings.system.ram": "Engine Memory Optimizer",
+    "settings.system.optimizeRam": "Optimize RAM",
+    "settings.system.hibernate": "Auto-Hibernate in Tray",
+    "settings.system.hibernateSub": "Release loaded chat DOM, media, and SQLite memory when hidden to system tray",
+    "ram.optimized": "RAM optimized",
+    "ram.unavailable": "Live RSS stats supported on Linux",
+    "upload.queued": "Queued...",
+    "upload.preparing": "Preparing...",
+    "upload.encrypting": "Encrypting",
+    "upload.uploading": "Uploading",
+    "upload.sending": "Sending...",
+    "upload.failed": "Failed",
+    "upload.retry": "Retry",
+    "upload.remove": "Remove",
     "biz.title": "Business Hub",
     "biz.tabCatalog": "Catalog Products",
     "biz.tabProfile": "Business Profile",
@@ -662,6 +681,7 @@ const I18N = {
     "theme.rust": "Rustacean Forge",
     "theme.cyber": "Electric Cyber",
     "theme.amethyst": "Amethyst Dusk",
+    "theme.github-dark": "GitHub Dark",
     "theme.daylight": "Zapi Daylight",
     "theme.custom": "Custom Theme",
     "theme.importPrompt": "Paste ZapiRust theme JSON (accent, bgDeep, bgSidebar, bgPanel, bubbleOut, bubbleIn):",
@@ -786,6 +806,20 @@ const I18N = {
     "settings.system.shortcuts": "Pintasan Keyboard",
     "settings.system.shortcutsSub": "Tekan Ctrl+/ di mana saja untuk lihat pintasan",
     "settings.system.shortcutsBtn": "Lihat Pintasan",
+    "settings.system.ram": "Pengoptimal Memori Engine",
+    "settings.system.optimizeRam": "Optimalkan RAM",
+    "settings.system.hibernate": "Auto-Hibernasi di Tray",
+    "settings.system.hibernateSub": "Lepas DOM chat aktif, media, dan memori SQLite saat disembunyikan ke system tray",
+    "ram.optimized": "RAM berhasil dioptimalkan",
+    "ram.unavailable": "Statistik RSS live tersedia di Linux",
+    "upload.queued": "Dalam antrean...",
+    "upload.preparing": "Menyiapkan...",
+    "upload.encrypting": "Mengenkripsi",
+    "upload.uploading": "Mengunggah",
+    "upload.sending": "Mengirim...",
+    "upload.failed": "Gagal",
+    "upload.retry": "Coba lagi",
+    "upload.remove": "Hapus",
     "biz.title": "Pusat Bisnis",
     "biz.tabCatalog": "Katalog Produk",
     "biz.tabProfile": "Profil Bisnis",
@@ -794,6 +828,7 @@ const I18N = {
     "theme.rust": "Rustacean Forge",
     "theme.cyber": "Electric Cyber",
     "theme.amethyst": "Amethyst Dusk",
+    "theme.github-dark": "GitHub Dark",
     "theme.daylight": "Zapi Daylight",
     "theme.custom": "Tema Custom",
     "theme.importPrompt": "Tempel JSON tema ZapiRust (accent, bgDeep, bgSidebar, bgPanel, bubbleOut, bubbleIn):",
@@ -918,6 +953,20 @@ const I18N = {
     "settings.system.shortcuts": "Pintasan Keyboard",
     "settings.system.shortcutsSub": "Pencet Ctrl+/ ngendi wae kanggo ndeleng pintasan",
     "settings.system.shortcutsBtn": "Deleng Pintasan",
+    "settings.system.ram": "Pengoptimal Memori Engine",
+    "settings.system.optimizeRam": "Optimalke RAM",
+    "settings.system.hibernate": "Auto-Hibernasi ing Tray",
+    "settings.system.hibernateSub": "Copot DOM chat aktif, media, lan memori SQLite pas didhelikake menyang system tray",
+    "ram.optimized": "RAM kasil dioptimalke",
+    "ram.unavailable": "Statistik RSS live ana ing Linux",
+    "upload.queued": "Ngantri...",
+    "upload.preparing": "Nyiapake...",
+    "upload.encrypting": "Ngenkripsi",
+    "upload.uploading": "Ngunggah",
+    "upload.sending": "Ngirim...",
+    "upload.failed": "Gagal",
+    "upload.retry": "Coba maneh",
+    "upload.remove": "Busak",
     "biz.title": "Pusat Bisnis",
     "biz.tabCatalog": "Katalog Produk",
     "biz.tabProfile": "Profil Bisnis",
@@ -926,6 +975,7 @@ const I18N = {
     "theme.rust": "Rustacean Forge",
     "theme.cyber": "Electric Cyber",
     "theme.amethyst": "Amethyst Dusk",
+    "theme.github-dark": "GitHub Dark",
     "theme.daylight": "Zapi Daylight",
     "theme.custom": "Tema Custom",
     "theme.importPrompt": "Tempel JSON tema ZapiRust (accent, bgDeep, bgSidebar, bgPanel, bubbleOut, bubbleIn):",
@@ -1050,6 +1100,20 @@ const I18N = {
     "settings.system.shortcuts": "Pintasan Papan Kekunci",
     "settings.system.shortcutsSub": "Tekan Ctrl+/ di mana-mana untuk melihat pintasan",
     "settings.system.shortcutsBtn": "Lihat Pintasan",
+    "settings.system.ram": "Pengoptimum Memori Enjin",
+    "settings.system.optimizeRam": "Optimumkan RAM",
+    "settings.system.hibernate": "Auto-Hibernasi dalam Tray",
+    "settings.system.hibernateSub": "Lepaskan DOM sembang, media, dan memori SQLite apabila disembunyikan ke dulang sistem",
+    "ram.optimized": "RAM berjaya dioptimumkan",
+    "ram.unavailable": "Statistik RSS masa nyata disokong di Linux",
+    "upload.queued": "Dalam giliran...",
+    "upload.preparing": "Menyediakan...",
+    "upload.encrypting": "Menyulitkan",
+    "upload.uploading": "Memuat naik",
+    "upload.sending": "Menghantar...",
+    "upload.failed": "Gagal",
+    "upload.retry": "Cuba lagi",
+    "upload.remove": "Buang",
     "biz.title": "Hab Perniagaan",
     "biz.tabCatalog": "Katalog Produk",
     "biz.tabProfile": "Profil Perniagaan",
@@ -1058,6 +1122,7 @@ const I18N = {
     "theme.rust": "Rustacean Forge",
     "theme.cyber": "Electric Cyber",
     "theme.amethyst": "Amethyst Dusk",
+    "theme.github-dark": "GitHub Dark",
     "theme.daylight": "Zapi Daylight",
     "theme.custom": "Tema Tersuai",
     "theme.importPrompt": "Tampal JSON tema ZapiRust (accent, bgDeep, bgSidebar, bgPanel, bubbleOut, bubbleIn):",
@@ -1182,6 +1247,20 @@ const I18N = {
     "settings.system.shortcuts": "キーボードショートカット",
     "settings.system.shortcutsSub": "どこでも Ctrl+/ でショートカット一覧を表示",
     "settings.system.shortcutsBtn": "ショートカットを見る",
+    "settings.system.ram": "エンジンメモリ最適化",
+    "settings.system.optimizeRam": "RAMを最適化",
+    "settings.system.hibernate": "トレイ格納時に自動休止",
+    "settings.system.hibernateSub": "システムトレイ格納時にチャットDOM・メディア・SQLiteキャッシュを解放",
+    "ram.optimized": "RAMを最適化しました",
+    "ram.unavailable": "リアルタイムRSS計測はLinuxで対応しています",
+    "upload.queued": "待機中...",
+    "upload.preparing": "準備中...",
+    "upload.encrypting": "暗号化中",
+    "upload.uploading": "アップロード中",
+    "upload.sending": "送信中...",
+    "upload.failed": "失敗",
+    "upload.retry": "再試行",
+    "upload.remove": "削除",
     "biz.title": "ビジネスハブ",
     "biz.tabCatalog": "商品カタログ",
     "biz.tabProfile": "ビジネス情報",
@@ -1190,6 +1269,7 @@ const I18N = {
     "theme.rust": "Rustacean Forge",
     "theme.cyber": "Electric Cyber",
     "theme.amethyst": "Amethyst Dusk",
+    "theme.github-dark": "GitHub Dark",
     "theme.daylight": "Zapi Daylight",
     "theme.custom": "カスタムテーマ",
     "theme.importPrompt": "ZapiRustテーマJSONを貼り付け (accent, bgDeep, bgSidebar, bgPanel, bubbleOut, bubbleIn):",
@@ -2930,6 +3010,7 @@ function renderMessages(msgs, { preserveScroll = false } = {}) {
   }
   el.messageList.dataset.lastDateKey = prevDk;
   el.messageList.appendChild(frag);
+  appendPendingUploadsToChat();
   if (!preserveScroll || wasNearBottom) {
     el.messageList.scrollTop = el.messageList.scrollHeight;
   } else {
@@ -3280,6 +3361,7 @@ function createMessageElement(m) {
     bubble.append(list);
   }
 
+  let triggerSentLocalMedia = null;
   if (m.msg_type && m.msg_type !== "text" && m.msg_type !== "deleted" && m.msg_type !== "poll") {
     const loadBtn = document.createElement("button");
     loadBtn.type = "button";
@@ -3293,7 +3375,8 @@ function createMessageElement(m) {
       loadBtn.disabled = true;
       loadBtn.textContent = "Loading...";
       try {
-        const res = await invoke("download_media", {
+        const localHit = !isViewOnce ? sentLocalMediaCache.get(m.id) : null;
+        const res = localHit || await invoke("download_media", {
           accountId: state.activeAccountId,
           chatJid: m.chat_jid,
           msgId: m.id,
@@ -3403,7 +3486,9 @@ function createMessageElement(m) {
     };
     loadBtn.onclick = () => performMediaLoad(false);
     bubble.append(loadBtn);
-    if (!isViewOnce && isAutoMediaEnabled() && ["image", "sticker", "audio", "gif"].includes(m.msg_type)) {
+    if (!isViewOnce && sentLocalMediaCache.has(m.id)) {
+      triggerSentLocalMedia = () => performMediaLoad(true);
+    } else if (!isViewOnce && isAutoMediaEnabled() && ["image", "sticker", "audio", "gif"].includes(m.msg_type)) {
       enqueueAutoMedia(() => (loadBtn.isConnected ? performMediaLoad(true) : Promise.resolve()));
     }
   }
@@ -3412,6 +3497,7 @@ function createMessageElement(m) {
   reactDisplay.className = "reactions-display";
   renderReactions(reactDisplay, m.reactions_json);
   bubble.append(reactDisplay);
+  if (triggerSentLocalMedia) triggerSentLocalMedia();
 
   row._msgObj = m;
   if (m.msg_type !== "deleted") {
@@ -4405,41 +4491,353 @@ async function openPreviewFromLocalPaths(paths) {
   }
 }
 
+const pendingUploads = new Map();
+const uploadQueue = [];
+const sentLocalMediaCache = new Map();
+let uploadSeq = 0;
+let uploadQueueRunning = false;
+
+function rememberSentLocalMedia(msgId, payload) {
+  if (!msgId || !payload || !payload.data_url) return;
+  sentLocalMediaCache.set(msgId, payload);
+  if (sentLocalMediaCache.size > 30) {
+    const oldest = sentLocalMediaCache.keys().next().value;
+    if (oldest) sentLocalMediaCache.delete(oldest);
+  }
+}
+
+function formatUploadPhaseLabel(job) {
+  if (job.status === "error") return t("upload.failed");
+  if (job.phase === "queued") return t("upload.queued");
+  if (job.phase === "preparing") return t("upload.preparing");
+  if (job.phase === "sending") return `${t("upload.sending")} (${Math.max(job.percent || 97, 97)}%)`;
+  if (job.phase === "encrypting") return `${t("upload.encrypting")}... ${job.percent || 5}%`;
+  const pct = Math.max(0, Math.min(100, job.percent || 0));
+  return `${t("upload.uploading")}... ${pct}%`;
+}
+
+function updatePendingUploadUi(job) {
+  const row = job.rowEl;
+  if (!row) return;
+  const fill = row.querySelector(".upload-progress-fill");
+  const badge = row.querySelector(".upload-ring-badge");
+  const statusEl = row.querySelector(".upload-status-label");
+  const errEl = row.querySelector(".upload-error-text");
+  const errActions = row.querySelector(".upload-error-actions");
+
+  const pct = job.status === "error" ? 100 : Math.max(2, Math.min(100, job.percent || 0));
+  if (fill) {
+    fill.style.width = `${pct}%`;
+    fill.style.background = job.status === "error" ? "var(--danger)" : "";
+  }
+  const label = formatUploadPhaseLabel(job);
+  if (badge) badge.textContent = job.status === "error" ? t("upload.failed") : `${Math.round(job.percent || 0)}%`;
+  if (statusEl) statusEl.textContent = label;
+  if (errEl) {
+    errEl.textContent = job.status === "error" ? (job.error || "Upload failed") : "";
+    errEl.classList.toggle("hidden", job.status !== "error");
+  }
+  if (errActions) {
+    errActions.classList.toggle("hidden", job.status !== "error");
+  }
+}
+
+function createPendingUploadElement(job) {
+  const row = document.createElement("div");
+  row.className = "msg-row me pending-upload";
+  row.dataset.uploadId = job.transferId;
+
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+
+  if (job.viewOnce && (job.item.kind === "image" || job.item.kind === "video")) {
+    const vo = document.createElement("div");
+    vo.className = "vo-badge";
+    vo.innerHTML = `${SVG.eye} <span>View Once</span>`;
+    bubble.append(vo);
+  }
+
+  const hasThumb = (job.item.kind === "image" || job.item.kind === "video") && job.item.previewUrl;
+  if (hasThumb) {
+    const stage = document.createElement("div");
+    stage.className = "upload-media-stage";
+    const thumb = job.item.kind === "image" ? document.createElement("img") : document.createElement("video");
+    thumb.className = "upload-media-thumb";
+    thumb.src = job.item.previewUrl;
+    if (job.item.kind === "video") {
+      thumb.muted = true;
+      thumb.playsInline = true;
+    }
+    const scrim = document.createElement("div");
+    scrim.className = "upload-overlay-scrim";
+    const badge = document.createElement("div");
+    badge.className = "upload-ring-badge";
+    const track = document.createElement("div");
+    track.className = "upload-progress-track";
+    const fill = document.createElement("div");
+    fill.className = "upload-progress-fill";
+    track.append(fill);
+    scrim.append(badge, track);
+    stage.append(thumb, scrim);
+    bubble.append(stage);
+  } else {
+    const card = document.createElement("div");
+    card.className = "upload-doc-card";
+    const head = document.createElement("div");
+    head.className = "upload-doc-head";
+    const nameEl = document.createElement("span");
+    nameEl.className = "upload-doc-name";
+    nameEl.textContent = job.item.name || "Attachment";
+    const sizeEl = document.createElement("span");
+    sizeEl.className = "settings-muted";
+    sizeEl.textContent = formatBytes(job.item.size || 0);
+    head.append(nameEl, sizeEl);
+    const track = document.createElement("div");
+    track.className = "upload-progress-track";
+    const fill = document.createElement("div");
+    fill.className = "upload-progress-fill";
+    track.append(fill);
+    card.append(head, track);
+    bubble.append(card);
+  }
+
+  if (job.caption) {
+    const body = document.createElement("div");
+    body.className = "msg-body";
+    body.innerHTML = formatWhatsAppText(job.caption);
+    bubble.append(body);
+  }
+
+  const statusRow = document.createElement("div");
+  statusRow.className = "upload-status-row";
+  const statusLbl = document.createElement("span");
+  statusLbl.className = "upload-status-label";
+  const timeEl = document.createElement("span");
+  timeEl.className = "msg-time";
+  timeEl.textContent = formatTime(job.ts);
+  statusRow.append(statusLbl, timeEl);
+  bubble.append(statusRow);
+
+  const errEl = document.createElement("div");
+  errEl.className = "upload-error-text hidden";
+  const errActions = document.createElement("div");
+  errActions.className = "upload-error-actions hidden";
+  const retryBtn = document.createElement("button");
+  retryBtn.type = "button";
+  retryBtn.className = "btn-primary btn-xs";
+  retryBtn.textContent = t("upload.retry");
+  retryBtn.onclick = () => {
+    job.status = "queued";
+    job.phase = "queued";
+    job.percent = 0;
+    job.error = null;
+    updatePendingUploadUi(job);
+    uploadQueue.push(job);
+    drainUploadQueue();
+  };
+  const rmBtn = document.createElement("button");
+  rmBtn.type = "button";
+  rmBtn.className = "btn-secondary btn-xs";
+  rmBtn.textContent = t("upload.remove");
+  rmBtn.onclick = () => {
+    pendingUploads.delete(job.transferId);
+    if (job.rowEl) job.rowEl.remove();
+  };
+  errActions.append(retryBtn, rmBtn);
+  bubble.append(errEl, errActions);
+
+  row.append(bubble);
+  job.rowEl = row;
+  updatePendingUploadUi(job);
+  return row;
+}
+
+function appendPendingUploadsToChat() {
+  if (!el.messageList || !state.activeJid) return;
+  for (const job of pendingUploads.values()) {
+    if (job.accountId !== state.activeAccountId || job.chatJid !== state.activeJid) continue;
+    const row = createPendingUploadElement(job);
+    el.messageList.appendChild(row);
+  }
+}
+
+function completePendingUpload(job, sent) {
+  pendingUploads.delete(job.transferId);
+  if (
+    job.item.previewUrl &&
+    !job.viewOnce &&
+    (sent.msg_type === "image" || sent.msg_type === "video" || sent.msg_type === "gif")
+  ) {
+    rememberSentLocalMedia(sent.id, {
+      msg_type: sent.msg_type,
+      mime: job.item.mime || sent.media_mime || "image/jpeg",
+      data_url: job.item.previewUrl,
+    });
+  }
+  if (state.activeAccountId === job.accountId && state.activeJid === job.chatJid && el.messageList) {
+    const existing = sent && sent.id ? el.messageList.querySelector(`[data-msg-id="${CSS.escape(sent.id)}"]`) : null;
+    if (existing) {
+      if (job.rowEl) job.rowEl.remove();
+    } else if (job.rowEl && job.rowEl.isConnected) {
+      const realEl = createMessageElement(sent);
+      job.rowEl.replaceWith(realEl);
+      state.renderedMessages = [...(state.renderedMessages || []), sent];
+    } else {
+      appendMessageBubble(sent);
+    }
+    el.messageList.scrollTop = el.messageList.scrollHeight;
+  }
+}
+
+async function runSingleUploadJob(job) {
+  job.status = "active";
+  job.phase = "preparing";
+  job.percent = 2;
+  updatePendingUploadUi(job);
+
+  let sent;
+  if (job.item.path) {
+    sent = await invoke("send_local_file", {
+      accountId: job.accountId,
+      chatJid: job.chatJid,
+      path: job.item.path,
+      caption: job.caption,
+      viewOnce: job.viewOnce,
+      transferId: job.transferId,
+    });
+  } else {
+    let b64 = job.item.dataBase64;
+    if (!b64 && job.item.file) {
+      const result = await readFileAsDataUrl(job.item.file);
+      const comma = result.indexOf(",");
+      b64 = comma >= 0 ? result.slice(comma + 1) : result;
+      if (!job.item.previewUrl && (job.item.kind === "image" || job.item.kind === "video") && (job.item.size || 0) <= 20 * 1024 * 1024) {
+        job.item.previewUrl = result;
+      }
+    }
+    const kind = job.item.kind || "document";
+    const mime = job.item.mime || (job.item.file && job.item.file.type) || "application/octet-stream";
+    if (kind === "image") {
+      sent = await invoke("send_image", {
+        accountId: job.accountId,
+        chatJid: job.chatJid,
+        dataBase64: b64,
+        mime,
+        caption: job.caption,
+        viewOnce: job.viewOnce,
+        transferId: job.transferId,
+      });
+    } else if (kind === "ptv") {
+      sent = await invoke("send_video_note", {
+        accountId: job.accountId,
+        chatJid: job.chatJid,
+        dataBase64: b64,
+        mime,
+        transferId: job.transferId,
+      });
+    } else if (kind === "video") {
+      sent = await invoke("send_video", {
+        accountId: job.accountId,
+        chatJid: job.chatJid,
+        dataBase64: b64,
+        mime,
+        caption: job.caption,
+        viewOnce: job.viewOnce,
+        transferId: job.transferId,
+      });
+    } else if (kind === "audio") {
+      sent = await invoke("send_audio", {
+        accountId: job.accountId,
+        chatJid: job.chatJid,
+        dataBase64: b64,
+        mime,
+        ptt: Boolean(job.item.ptt),
+        transferId: job.transferId,
+      });
+    } else {
+      sent = await invoke("send_document", {
+        accountId: job.accountId,
+        chatJid: job.chatJid,
+        dataBase64: b64,
+        fileName: job.item.name || "document",
+        mime,
+        caption: job.caption,
+        transferId: job.transferId,
+      });
+    }
+  }
+
+  completePendingUpload(job, sent);
+  await refreshChats();
+}
+
+async function drainUploadQueue() {
+  if (uploadQueueRunning) return;
+  uploadQueueRunning = true;
+  try {
+    while (uploadQueue.length > 0) {
+      const job = uploadQueue.shift();
+      if (!job || !pendingUploads.has(job.transferId)) continue;
+      try {
+        await runSingleUploadJob(job);
+      } catch (err) {
+        job.status = "error";
+        job.error = String(err || "Send failed");
+        updatePendingUploadUi(job);
+      }
+    }
+  } finally {
+    uploadQueueRunning = false;
+  }
+}
+
+function enqueueChatAttachmentUpload({ item, caption = null, viewOnce = false }) {
+  if (!state.activeJid || !item) return null;
+  const transferId = `up_${Date.now()}_${++uploadSeq}`;
+  const job = {
+    transferId,
+    accountId: state.activeAccountId,
+    chatJid: state.activeJid,
+    item: { ...item },
+    caption: caption && caption.trim() ? caption.trim() : null,
+    viewOnce: Boolean(viewOnce),
+    status: "queued",
+    phase: "queued",
+    percent: 0,
+    sentBytes: 0,
+    totalBytes: item.size || 0,
+    error: null,
+    rowEl: null,
+    ts: Math.floor(Date.now() / 1000),
+  };
+  pendingUploads.set(transferId, job);
+  if (el.messageList) {
+    const row = createPendingUploadElement(job);
+    el.messageList.appendChild(row);
+    el.messageList.scrollTop = el.messageList.scrollHeight;
+  }
+  uploadQueue.push(job);
+  drainUploadQueue();
+  return job;
+}
+
 async function submitMediaPreview() {
   if (previewState.sending || !previewState.items.length || !state.activeJid) return;
   const cur = previewState.items[previewState.activeIdx];
   if (cur && cur.kind !== "audio") {
     cur.caption = el.previewCaption.value;
   }
-  previewState.sending = true;
-  renderMediaPreview();
-
   const itemsToSend = [...previewState.items];
   const isViewOnce = Boolean(el.previewViewOnce && el.previewViewOnce.checked);
-  try {
-    for (const item of itemsToSend) {
-      const cap = item.caption && item.caption.trim() ? item.caption.trim() : null;
-      if (item.file) {
-        await sendBrowserFile(item.file, cap, isViewOnce);
-      } else if (item.path) {
-        const sent = await invoke("send_local_file", {
-          accountId: state.activeAccountId,
-          chatJid: state.activeJid,
-          path: item.path,
-          caption: cap,
-          viewOnce: isViewOnce,
-        });
-        appendMessageBubble(sent);
-        el.messageList.scrollTop = el.messageList.scrollHeight;
-        await refreshChats();
-      }
-    }
-    if (el.previewViewOnce) el.previewViewOnce.checked = false;
-    closeMediaPreview();
-  } catch (err) {
-    previewState.sending = false;
-    renderMediaPreview();
-    alert("Send failed: " + err);
+  if (el.previewViewOnce) el.previewViewOnce.checked = false;
+  closeMediaPreview();
+
+  for (const item of itemsToSend) {
+    enqueueChatAttachmentUpload({
+      item,
+      caption: item.caption || null,
+      viewOnce: isViewOnce,
+    });
   }
 }
 
@@ -4455,55 +4853,6 @@ el.previewCaption.addEventListener("keydown", (e) => {
     closeMediaPreview();
   }
 });
-
-async function sendBrowserFile(file, caption = null, viewOnce = false) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const result = String(reader.result || "");
-      const comma = result.indexOf(",");
-      const b64 = comma >= 0 ? result.slice(comma + 1) : result;
-      try {
-        let sent;
-        if (file.type && file.type.startsWith("image/")) {
-          sent = await invoke("send_image", {
-            accountId: state.activeAccountId,
-            chatJid: state.activeJid,
-            dataBase64: b64,
-            mime: file.type,
-            caption,
-            viewOnce,
-          });
-        } else if (file.type && file.type.startsWith("video/")) {
-          sent = await invoke("send_video", {
-            accountId: state.activeAccountId,
-            chatJid: state.activeJid,
-            dataBase64: b64,
-            mime: file.type,
-            caption,
-            viewOnce,
-          });
-        } else {
-          sent = await invoke("send_document", {
-            accountId: state.activeAccountId,
-            chatJid: state.activeJid,
-            dataBase64: b64,
-            fileName: file.name || "document",
-            mime: file.type || "application/octet-stream",
-            caption,
-          });
-        }
-        appendMessageBubble(sent);
-        el.messageList.scrollTop = el.messageList.scrollHeight;
-        await refreshChats();
-        resolve(sent);
-      } catch (err) {
-        reject(err);
-      }
-    };
-    reader.readAsDataURL(file);
-  });
-}
 
 el.fileInput.addEventListener("change", () => {
   const files = el.fileInput.files ? Array.from(el.fileInput.files) : [];
@@ -5030,22 +5379,16 @@ el.micBtn.addEventListener("click", async () => {
       resetVnUi();
       if (shouldDiscard || !state.audioChunks.length) return;
       const blob = new Blob(state.audioChunks, { type: mime });
-      const dataUrl = await readFileAsDataUrl(blob);
-      const b64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
-      try {
-        const sent = await invoke("send_audio", {
-          accountId: state.activeAccountId,
-          chatJid: state.activeJid,
-          dataBase64: b64,
+      enqueueChatAttachmentUpload({
+        item: {
+          kind: "audio",
+          name: "Voice Note",
+          size: blob.size || 0,
           mime,
+          file: blob,
           ptt: true,
-        });
-        appendMessageBubble(sent);
-        el.messageList.scrollTop = el.messageList.scrollHeight;
-        await refreshChats();
-      } catch (err) {
-        showToast("Voice note failed: " + err, "error");
-      }
+        },
+      });
     };
     rec.start();
     state.mediaRecorder = rec;
@@ -5168,29 +5511,19 @@ el.ptvRecordBtn.addEventListener("click", () => {
   }, 1000);
 });
 
-el.ptvSendBtn.addEventListener("click", async () => {
+el.ptvSendBtn.addEventListener("click", () => {
   if (!ptvBlob || !state.activeJid) return;
-  el.ptvSendBtn.disabled = true;
-  el.ptvSendBtn.textContent = "Sending...";
-  try {
-    const dataUrl = await readFileAsDataUrl(ptvBlob);
-    const b64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
-    const sent = await invoke("send_video_note", {
-      accountId: state.activeAccountId,
-      chatJid: state.activeJid,
-      dataBase64: b64,
-      mime: ptvBlob.type || "video/webm",
-    });
-    appendMessageBubble(sent);
-    el.messageList.scrollTop = el.messageList.scrollHeight;
-    await refreshChats();
-    closePtvModal();
-  } catch (err) {
-    showToast("Video note failed: " + err, "error");
-  } finally {
-    el.ptvSendBtn.disabled = false;
-    el.ptvSendBtn.textContent = "Send Video Note";
-  }
+  const blob = ptvBlob;
+  closePtvModal();
+  enqueueChatAttachmentUpload({
+    item: {
+      kind: "ptv",
+      name: "Video Note",
+      size: blob.size || 0,
+      mime: blob.type || "video/webm",
+      file: blob,
+    },
+  });
 });
 
 // --- Settings Modal ---
@@ -5237,9 +5570,110 @@ if (el.setShortcutsBtn) {
   });
 }
 
+const RAM_HIBERNATE_KEY = "zapirust:ram_hibernate";
+
+function isTrayHibernateEnabled() {
+  return localStorage.getItem(RAM_HIBERNATE_KEY) !== "false";
+}
+
+function releaseFrontendBuffers(aggressive = false) {
+  clearAutoMediaQueue();
+  clearLinkPreviewQueue();
+  linkPreviewCache.clear();
+  statusMediaCache.clear();
+  sentLocalMediaCache.clear();
+  state.statusThumbs = {};
+  state.groupParticipants = {};
+  releaseMediaElements(el.svStage);
+  releaseMediaElements(el.gifGrid);
+  releaseMediaElements(el.lbStage);
+  releaseMediaElements(el.previewStage);
+  if (el.pickerPopover && el.pickerPopover.classList.contains("hidden") && el.gifGrid) {
+    el.gifGrid.innerHTML = "";
+  }
+  if (aggressive && state.activeJid) {
+    state.hibernatedJid = state.activeJid;
+    state.hibernatedChat = state.activeChat;
+    releaseMediaElements(el.messageList);
+    if (el.messageList) el.messageList.innerHTML = "";
+    state.renderedMessages = [];
+  }
+}
+
+async function refreshRamStats() {
+  if (!el.setRamStats) return;
+  try {
+    const r = await invoke("get_ram_stats");
+    if (r && r.rss_bytes > 0) {
+      el.setRamStats.textContent = `RSS: ${formatBytes(r.rss_bytes)} | Peak: ${formatBytes(r.peak_rss_bytes)}`;
+    } else {
+      el.setRamStats.textContent = t("ram.unavailable");
+    }
+  } catch {
+    el.setRamStats.textContent = t("ram.unavailable");
+  }
+}
+
+async function optimizeEngineRam(silent = false) {
+  releaseFrontendBuffers(false);
+  try {
+    const rep = await invoke("optimize_ram");
+    await refreshRamStats();
+    if (!silent && rep) {
+      const beforeStr = rep.before_bytes > 0 ? formatBytes(rep.before_bytes) : "";
+      const afterStr = rep.after_bytes > 0 ? formatBytes(rep.after_bytes) : "";
+      const delta = beforeStr && afterStr ? ` (${beforeStr} -> ${afterStr})` : "";
+      showToast(`${t("ram.optimized")}${delta}`, "info");
+    }
+    return rep;
+  } catch (err) {
+    if (!silent) showToast("RAM optimize failed: " + err, "error");
+    return null;
+  }
+}
+
+let trayOptTimer = null;
+
+function hibernateUiForTray() {
+  if (!isTrayHibernateEnabled()) return;
+  clearTimeout(trayOptTimer);
+  releaseFrontendBuffers(true);
+  trayOptTimer = setTimeout(() => {
+    trayOptTimer = null;
+    optimizeEngineRam(true);
+  }, 200);
+}
+
+async function wakeUiFromTray() {
+  clearTimeout(trayOptTimer);
+  trayOptTimer = null;
+  const jid = state.hibernatedJid;
+  const chat = state.hibernatedChat;
+  state.hibernatedJid = null;
+  state.hibernatedChat = null;
+  if (jid && jid === state.activeJid) {
+    await selectChat(jid, chat ? chat.name : jid, chat ? chat.avatar_url : null, chat);
+  }
+  if (state.activeTab === "status") {
+    await refreshChats();
+  }
+}
+
+if (el.setOptimizeRam) {
+  el.setOptimizeRam.addEventListener("click", () => optimizeEngineRam(false));
+}
+if (el.setRamHibernate) {
+  el.setRamHibernate.checked = isTrayHibernateEnabled();
+  el.setRamHibernate.addEventListener("change", () => {
+    localStorage.setItem(RAM_HIBERNATE_KEY, el.setRamHibernate.checked ? "true" : "false");
+  });
+}
+
 async function refreshSettingsModal() {
   el.setTenorKey.value = localStorage.getItem(TENOR_KEY_STORAGE) || "";
   applyAppearancePrefs();
+  if (el.setRamHibernate) el.setRamHibernate.checked = isTrayHibernateEnabled();
+  refreshRamStats();
   if (el.setAutostart) {
     try {
       el.setAutostart.checked = await invoke("get_autostart");
@@ -7277,6 +7711,21 @@ async function init() {
     const paths = e.payload || [];
     await openPreviewFromLocalPaths(paths);
   });
+  await listen("app:tray-hidden", hibernateUiForTray);
+  await listen("app:tray-shown", () => {
+    wakeUiFromTray().catch(() => {});
+  });
+  await listen("app:upload-progress", (e) => {
+    const p = e.payload;
+    if (!p || !p.transfer_id) return;
+    const job = pendingUploads.get(p.transfer_id);
+    if (!job || job.status === "error") return;
+    job.phase = p.phase || job.phase;
+    if (typeof p.percent === "number") job.percent = p.percent;
+    if (typeof p.sent_bytes === "number") job.sentBytes = p.sent_bytes;
+    if (typeof p.total_bytes === "number") job.totalBytes = p.total_bytes;
+    updatePendingUploadUi(job);
+  });
 
   await refreshAccounts();
   await loadBusinessData();
@@ -7334,7 +7783,7 @@ document.addEventListener("contextmenu", (e) => {
 
 const THEME_KEY = "zapirust:theme";
 const CUSTOM_THEME_KEY = "zapirust:custom_theme";
-const THEME_ORDER = ["obsidian", "rust", "cyber", "amethyst", "daylight"];
+const THEME_ORDER = ["obsidian", "rust", "cyber", "amethyst", "github-dark", "daylight"];
 const DEFAULT_CUSTOM_THEME = {
   accent: "#00e699",
   bgDeep: "#080c10",

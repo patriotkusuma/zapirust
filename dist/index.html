@@ -594,6 +594,10 @@
                   <div class="theme-swatches"><span class="theme-dot" style="background:#0f0b18"></span><span class="theme-dot" style="background:#c084fc"></span><span class="theme-dot" style="background:#3d1f66"></span></div>
                   <span>Amethyst Dusk</span>
                 </button>
+                <button type="button" class="theme-card" data-theme-id="github-dark">
+                  <div class="theme-swatches"><span class="theme-dot" style="background:#0d1117"></span><span class="theme-dot" style="background:#2f81f7"></span><span class="theme-dot" style="background:#0c2d6b"></span></div>
+                  <span>GitHub Dark</span>
+                </button>
                 <button type="button" class="theme-card" data-theme-id="daylight">
                   <div class="theme-swatches"><span class="theme-dot" style="background:#f2f6f8"></span><span class="theme-dot" style="background:#009970"></span><span class="theme-dot" style="background:#cbf7e4"></span></div>
                   <span>Zapi Daylight</span>
@@ -684,6 +688,20 @@
                 <div class="settings-muted" data-i18n="settings.system.autostartSub">Automatically open ZapiRust when signing into your OS</div>
               </div>
               <label class="toggle-switch"><input id="set-autostart" type="checkbox" /><span class="toggle-slider"></span></label>
+            </div>
+            <div class="set-field-group">
+              <label class="set-field-label" data-i18n="settings.system.ram">Engine Memory Optimizer</label>
+              <div class="settings-storage-row">
+                <span id="set-ram-stats" class="settings-muted">Checking RAM...</span>
+                <button id="set-optimize-ram" type="button" class="btn-primary btn-xs" data-i18n="settings.system.optimizeRam">Optimize RAM</button>
+              </div>
+            </div>
+            <div class="set-toggle-card">
+              <div>
+                <div class="set-toggle-title" data-i18n="settings.system.hibernate">Auto-Hibernate in Tray</div>
+                <div class="settings-muted" data-i18n="settings.system.hibernateSub">Release loaded chat DOM, media, and SQLite memory when hidden to system tray</div>
+              </div>
+              <label class="toggle-switch"><input id="set-ram-hibernate" type="checkbox" checked /><span class="toggle-slider"></span></label>
             </div>
             <div class="set-field-group">
               <label class="set-field-label" data-i18n="settings.system.cache">Media Cache</label>

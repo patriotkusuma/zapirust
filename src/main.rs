@@ -318,6 +318,7 @@ async fn delete_message(
 
 #[tauri::command]
 async fn send_image(
+    app: AppHandle,
     mgr: State<'_, Arc<AccountManager>>,
     account_id: Option<String>,
     chat_jid: String,
@@ -325,6 +326,7 @@ async fn send_image(
     mime: String,
     caption: Option<String>,
     view_once: Option<bool>,
+    transfer_id: Option<String>,
 ) -> Result<MessageItem, String> {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data_base64.trim())
@@ -333,13 +335,15 @@ async fn send_image(
         .state_for(account_id.as_deref())
         .await
         .map_err(|e| e.to_string())?;
-    st.send_image(&chat_jid, bytes, &mime, caption.as_deref(), view_once.unwrap_or(false))
+    let progress = transfer_id.filter(|s| !s.is_empty()).map(|id| (app, id));
+    st.send_image_with_progress(&chat_jid, bytes, &mime, caption.as_deref(), view_once.unwrap_or(false), progress)
         .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn send_video(
+    app: AppHandle,
     mgr: State<'_, Arc<AccountManager>>,
     account_id: Option<String>,
     chat_jid: String,
@@ -347,6 +351,7 @@ async fn send_video(
     mime: String,
     caption: Option<String>,
     view_once: Option<bool>,
+    transfer_id: Option<String>,
 ) -> Result<MessageItem, String> {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data_base64.trim())
@@ -355,7 +360,8 @@ async fn send_video(
         .state_for(account_id.as_deref())
         .await
         .map_err(|e| e.to_string())?;
-    st.send_video(&chat_jid, bytes, &mime, caption.as_deref(), view_once.unwrap_or(false))
+    let progress = transfer_id.filter(|s| !s.is_empty()).map(|id| (app, id));
+    st.send_video_with_progress(&chat_jid, bytes, &mime, caption.as_deref(), view_once.unwrap_or(false), progress)
         .await
         .map_err(|e| e.to_string())
 }
@@ -391,15 +397,18 @@ async fn send_gif(
 
 #[tauri::command]
 async fn send_video_note(
+    app: AppHandle,
     mgr: State<'_, Arc<AccountManager>>,
     account_id: Option<String>,
     chat_jid: String,
     data_base64: String,
     mime: String,
+    transfer_id: Option<String>,
 ) -> Result<MessageItem, String> {
     let bytes = decode_b64(&data_base64, "video note")?;
     let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
-    st.send_video_note(&chat_jid, bytes, &mime)
+    let progress = transfer_id.filter(|s| !s.is_empty()).map(|id| (app, id));
+    st.send_video_note_with_progress(&chat_jid, bytes, &mime, progress)
         .await
         .map_err(|e| e.to_string())
 }
@@ -492,23 +501,120 @@ async fn get_cache_stats(
     })
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+struct RamStats {
+    rss_bytes: u64,
+    peak_rss_bytes: u64,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+struct RamOptimizeReport {
+    before_bytes: u64,
+    after_bytes: u64,
+    freed_cache_bytes: u64,
+    pruned_files: u64,
+    cleared_previews: usize,
+}
+
+fn read_process_ram() -> RamStats {
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(status) = std::fs::read_to_string("/proc/self/status") {
+            let mut rss_kb = 0u64;
+            let mut peak_kb = 0u64;
+            for line in status.lines() {
+                if let Some(rest) = line.strip_prefix("VmRSS:") {
+                    rss_kb = rest
+                        .split_whitespace()
+                        .next()
+                        .and_then(|s| s.parse::<u64>().ok())
+                        .unwrap_or(0);
+                } else if let Some(rest) = line.strip_prefix("VmHWM:") {
+                    peak_kb = rest
+                        .split_whitespace()
+                        .next()
+                        .and_then(|s| s.parse::<u64>().ok())
+                        .unwrap_or(0);
+                }
+            }
+            return RamStats {
+                rss_bytes: rss_kb.saturating_mul(1024),
+                peak_rss_bytes: peak_kb.max(rss_kb).saturating_mul(1024),
+            };
+        }
+    }
+    RamStats {
+        rss_bytes: 0,
+        peak_rss_bytes: 0,
+    }
+}
+
+fn malloc_trim_now() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        extern "C" {
+            fn malloc_trim(pad: usize) -> std::os::raw::c_int;
+        }
+        unsafe {
+            let _ = malloc_trim(0);
+        }
+    }
+}
+
+async fn run_backend_ram_optimize(mgr: &AccountManager) -> RamOptimizeReport {
+    let before = read_process_ram();
+    let states = mgr.all_states().await;
+    let mut freed_cache_bytes = 0u64;
+    let mut pruned_files = 0u64;
+    for st in states {
+        st.db.optimize_memory();
+        let (freed, files) = st.prune_media_cache(120 * 1024 * 1024);
+        freed_cache_bytes = freed_cache_bytes.saturating_add(freed);
+        pruned_files = pruned_files.saturating_add(files);
+    }
+    let cleared_previews = link_preview::clear_cache().await;
+    malloc_trim_now();
+    let after = read_process_ram();
+    RamOptimizeReport {
+        before_bytes: before.rss_bytes,
+        after_bytes: after.rss_bytes,
+        freed_cache_bytes,
+        pruned_files,
+        cleared_previews,
+    }
+}
+
 #[tauri::command]
 async fn clear_media_cache(
     mgr: State<'_, Arc<AccountManager>>,
     account_id: Option<String>,
 ) -> Result<u64, String> {
     let st = mgr.state_for(account_id.as_deref()).await.map_err(|e| e.to_string())?;
-    Ok(st.clear_media_cache())
+    let freed = st.clear_media_cache();
+    malloc_trim_now();
+    Ok(freed)
+}
+
+#[tauri::command]
+async fn get_ram_stats() -> Result<RamStats, String> {
+    Ok(read_process_ram())
+}
+
+#[tauri::command]
+async fn optimize_ram(mgr: State<'_, Arc<AccountManager>>) -> Result<RamOptimizeReport, String> {
+    Ok(run_backend_ram_optimize(&mgr).await)
 }
 
 #[tauri::command]
 async fn send_audio(
+    app: AppHandle,
     mgr: State<'_, Arc<AccountManager>>,
     account_id: Option<String>,
     chat_jid: String,
     data_base64: String,
     mime: String,
     ptt: bool,
+    transfer_id: Option<String>,
 ) -> Result<MessageItem, String> {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data_base64.trim())
@@ -517,13 +623,15 @@ async fn send_audio(
         .state_for(account_id.as_deref())
         .await
         .map_err(|e| e.to_string())?;
-    st.send_audio(&chat_jid, bytes, &mime, ptt)
+    let progress = transfer_id.filter(|s| !s.is_empty()).map(|id| (app, id));
+    st.send_audio_with_progress(&chat_jid, bytes, &mime, ptt, progress)
         .await
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn send_document(
+    app: AppHandle,
     mgr: State<'_, Arc<AccountManager>>,
     account_id: Option<String>,
     chat_jid: String,
@@ -531,6 +639,7 @@ async fn send_document(
     file_name: String,
     mime: String,
     caption: Option<String>,
+    transfer_id: Option<String>,
 ) -> Result<MessageItem, String> {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data_base64.trim())
@@ -539,7 +648,8 @@ async fn send_document(
         .state_for(account_id.as_deref())
         .await
         .map_err(|e| e.to_string())?;
-    st.send_document(&chat_jid, bytes, &file_name, &mime, caption.as_deref())
+    let progress = transfer_id.filter(|s| !s.is_empty()).map(|id| (app, id));
+    st.send_document_with_progress(&chat_jid, bytes, &file_name, &mime, caption.as_deref(), progress)
         .await
         .map_err(|e| e.to_string())
 }
@@ -635,15 +745,19 @@ fn read_local_preview(path: String) -> Result<String, String> {
 
 #[tauri::command]
 async fn send_local_file(
+    app: AppHandle,
     mgr: State<'_, Arc<AccountManager>>,
     account_id: Option<String>,
     chat_jid: String,
     path: String,
     caption: Option<String>,
     view_once: Option<bool>,
+    transfer_id: Option<String>,
 ) -> Result<MessageItem, String> {
     let file_path = std::path::Path::new(&path);
-    let bytes = std::fs::read(file_path).map_err(|e| format!("Failed to read file: {e}"))?;
+    if !file_path.exists() {
+        return Err(format!("File not found: {path}"));
+    }
     let file_name = file_path
         .file_name()
         .and_then(|n| n.to_str())
@@ -662,24 +776,19 @@ async fn send_local_file(
 
     let is_vo = view_once.unwrap_or(false);
     let (kind, mime) = classify_local_ext(&ext);
-    match kind {
-        "image" => st
-            .send_image(&chat_jid, bytes, mime, caption.as_deref(), is_vo)
-            .await
-            .map_err(|e| e.to_string()),
-        "video" => st
-            .send_video(&chat_jid, bytes, mime, caption.as_deref(), is_vo)
-            .await
-            .map_err(|e| e.to_string()),
-        "audio" => st
-            .send_audio(&chat_jid, bytes, mime, false)
-            .await
-            .map_err(|e| e.to_string()),
-        _ => st
-            .send_document(&chat_jid, bytes, &file_name, mime, caption.as_deref())
-            .await
-            .map_err(|e| e.to_string()),
-    }
+    let progress = transfer_id.filter(|s| !s.is_empty()).map(|id| (app, id));
+    st.send_local_file_with_progress(
+        &chat_jid,
+        file_path,
+        kind,
+        mime,
+        &file_name,
+        caption.as_deref(),
+        is_vo,
+        progress,
+    )
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -1897,10 +2006,12 @@ fn toggle_main_window(app: &AppHandle) {
         let is_visible = window.is_visible().unwrap_or(false);
         if is_visible {
             let _ = window.hide();
+            let _ = window.emit("app:tray-hidden", ());
         } else {
             let _ = window.show();
             let _ = window.unminimize();
             let _ = window.set_focus();
+            let _ = window.emit("app:tray-shown", ());
         }
     }
 }
@@ -1910,6 +2021,7 @@ fn show_main_window(app: &AppHandle) {
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
+        let _ = window.emit("app:tray-shown", ());
     }
 }
 
@@ -2033,6 +2145,8 @@ fn main() {
             get_business_order,
             sync_stickers_from_phone,
             get_status_thumbnails,
+            get_ram_stats,
+            optimize_ram,
             logout
         ])
         .setup(|app| {
@@ -2050,7 +2164,18 @@ fn main() {
 
             let data_dir = app.path().app_data_dir()?;
             let mgr = AccountManager::init(app.handle(), data_dir)?;
-            app.manage(mgr);
+            app.manage(mgr.clone());
+
+            let ram_mgr = Arc::clone(&mgr);
+            tauri::async_runtime::spawn(async move {
+                let mut tick = tokio::time::interval(std::time::Duration::from_secs(300));
+                tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+                tick.tick().await;
+                loop {
+                    tick.tick().await;
+                    let _ = run_backend_ram_optimize(&ram_mgr).await;
+                }
+            });
 
             if let Some(window) = app.get_webview_window("main") {
                 #[cfg(target_os = "linux")]
@@ -2069,6 +2194,7 @@ fn main() {
                     WindowEvent::CloseRequested { api, .. } => {
                         api.prevent_close();
                         let _ = win_clone.hide();
+                        let _ = win_clone.emit("app:tray-hidden", ());
                     }
                     WindowEvent::DragDrop(dd) => match dd {
                         DragDropEvent::Enter { .. } => {

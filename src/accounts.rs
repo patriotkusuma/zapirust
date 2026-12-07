@@ -276,6 +276,11 @@ impl AccountManager {
             .sum()
     }
 
+    pub async fn all_states(&self) -> Vec<Arc<WaState>> {
+        let states = self.states.read().await;
+        states.values().cloned().collect()
+    }
+
     async fn save_manifest(&self) -> anyhow::Result<()> {
         let manifest = AccountsManifest {
             active_id: self.active_id.read().await.clone(),

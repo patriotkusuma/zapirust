@@ -5,7 +5,7 @@
 Major feature, performance, and desktop UI overhaul over `v0.1.1`.
 
 ### Appearance, Themes & Multi-Language
-- **5 Original ZapiRust Themes**: Built-in independent theme engine (`Zapi Obsidian`, `Rustacean Forge`, `Electric Cyber`, `Amethyst Dusk`, `Zapi Daylight`) without relying on OS/GTK themes.
+- **6 Original ZapiRust & Developer Themes**: Built-in independent theme engine (`Zapi Obsidian`, `Rustacean Forge`, `Electric Cyber`, `Amethyst Dusk`, `GitHub Dark`, `Zapi Daylight`) without relying on OS/GTK themes.
 - **Custom Theme Builder**: Pick custom accent, background, sidebar, sent bubble, and received bubble colors live, with reset and JSON theme import/export.
 - **Multi-Language UI (`en`, `id`, `jv`, `ms`, `ja`)**: Instant runtime language switching across navigation, menus, modals, Status, Business Hub, Settings, and date pills.
 - **Chat Appearance**: Configurable message font sizes and custom chat wallpaper styles.
@@ -18,7 +18,8 @@ Major feature, performance, and desktop UI overhaul over `v0.1.1`.
 
 ### Performance, Anti-Hang & Memory
 - **Instant Chat Switching**: Single-IPC `open_chat_snapshot` query (messages + starred + pinned + mark-read), optimistic `.active` row highlight, `DocumentFragment` timeline batching, and `selectSeq` race protection.
-- **Background Throttling & Leak Cleanup**: Added `bg_sync_lock` single-flight guard against parallel `HistorySync` storms, debounced `wa:sync` / `wa:message` / search FTS5 queries, bounded concurrent media/link-preview queues, `releaseMediaElements()` to tear down `<video>`/`<audio>` decoders cleanly, and WebKitGTK 250 MB memory pressure tuning.
+- **Background Throttling & RAM Optimizer**: Added `bg_sync_lock` single-flight guard against parallel `HistorySync` storms, debounced `wa:sync` / `wa:message` / search FTS5 queries, bounded concurrent media/link-preview queues, `releaseMediaElements()` to tear down `<video>`/`<audio>` decoders cleanly, WebKitGTK 250 MB memory pressure tuning, plus an active **Engine RAM Optimizer** (`get_ram_stats`, `optimize_ram` with Linux `malloc_trim(0)`, SQLite `wal_checkpoint(TRUNCATE)` & `shrink_memory`, 120 MB disk cache pruning, periodic 5-min background trim, and optional tray Auto-Hibernate).
+- **WhatsApp-Style Inline Chat Attachment Progress**: Sending photos, videos, documents, voice notes, or video notes immediately closes the composer/preview dialog and drops an optimistic bubble right into the active chat with streaming encryption (`encrypt_media_streaming` + `upload_stream`), real-time byte upload progress (`app:upload-progress`), instant local preview display, and in-bubble Retry / Remove on network failure.
 
 ### Full Two-Way Sync & Messaging
 - **Bi-Directional App State Sync**: Handled `ArchiveUpdate`, `PinUpdate`, `MuteUpdate`, `StarUpdate`, `MarkChatAsReadUpdate`, `DeleteChatUpdate`, `ClearChatUpdate`, `DeleteMessageForMeUpdate`, `LockChatUpdate`, `FavoritesUpdate`, `CallLogSync`, `GroupUpdate`, `PictureUpdate`, and `UserAboutUpdate`.

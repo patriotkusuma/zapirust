@@ -1,5 +1,7 @@
 use std::collections::HashMap;
+use std::io::{Read, Seek};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -17,6 +19,9 @@ use whatsapp_rust::prelude::*;
 use whatsapp_rust::protobuf::Message as ProtoMessage;
 use whatsapp_rust::send::{EditOptions, RevokeType};
 use whatsapp_rust::wacore::download::MediaType;
+use whatsapp_rust::wacore::upload::{
+    encrypt_media, encrypt_media_streaming, encrypted_len, EncryptedMediaInfo, UploadSource,
+};
 use whatsapp_rust::wacore::proto_helpers::MessageExt;
 use whatsapp_rust::wacore::types::presence::{ChatActivity, PresenceStatus, ReceiptType};
 use whatsapp_rust::wacore_binary::JidExt;
@@ -152,6 +157,15 @@ pub struct StarEvent {
     pub chat_jid: String,
     pub msg_id: String,
     pub starred: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct UploadProgressEvent {
+    pub transfer_id: String,
+    pub phase: String,
+    pub percent: u8,
+    pub sent_bytes: u64,
+    pub total_bytes: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -321,6 +335,143 @@ pub struct WaState {
     qr_svg: RwLock<Option<String>>,
     task_handle: std::sync::Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
     bg_sync_lock: Arc<tokio::sync::Mutex<()>>,
+}
+
+enum UploadPayload {
+    Bytes(Vec<u8>),
+    File(PathBuf),
+}
+
+struct TempCipherFile(Option<PathBuf>);
+
+impl Drop for TempCipherFile {
+    fn drop(&mut self) {
+        if let Some(p) = self.0.take() {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+}
+
+enum CipherBacking {
+    Memory(Arc<[u8]>),
+    TempFile {
+        _guard: Arc<TempCipherFile>,
+        path: PathBuf,
+        len: u64,
+    },
+}
+
+struct ProgressTracker {
+    app: AppHandle,
+    transfer_id: String,
+    last_pct: AtomicU8,
+}
+
+impl ProgressTracker {
+    fn emit(&self, phase: &str, percent: u8, sent_bytes: u64, total_bytes: u64) {
+        let _ = self.app.emit(
+            "app:upload-progress",
+            UploadProgressEvent {
+                transfer_id: self.transfer_id.clone(),
+                phase: phase.to_string(),
+                percent,
+                sent_bytes,
+                total_bytes,
+            },
+        );
+    }
+}
+
+struct ProgressSource {
+    backing: CipherBacking,
+    tracker: Option<Arc<ProgressTracker>>,
+}
+
+struct ProgressReader<R> {
+    inner: R,
+    pos: u64,
+    total: u64,
+    tracker: Option<Arc<ProgressTracker>>,
+}
+
+impl<R: Read> Read for ProgressReader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.inner.read(buf)?;
+        if n > 0 {
+            self.pos = self.pos.saturating_add(n as u64);
+            if let Some(t) = &self.tracker {
+                let pct = 12u8.saturating_add(
+                    ((self.pos.saturating_mul(84)) / self.total.max(1)).min(84) as u8,
+                );
+                let prev = t.last_pct.load(Ordering::Relaxed);
+                if (pct >= prev.saturating_add(2) || (self.pos >= self.total && prev < 96))
+                    && t.last_pct
+                        .compare_exchange(prev, pct, Ordering::Relaxed, Ordering::Relaxed)
+                        .is_ok()
+                {
+                    t.emit("uploading", pct, self.pos, self.total);
+                }
+            }
+        }
+        Ok(n)
+    }
+}
+
+impl UploadSource for ProgressSource {
+    fn len(&self) -> u64 {
+        match &self.backing {
+            CipherBacking::Memory(bytes) => bytes.len() as u64,
+            CipherBacking::TempFile { len, .. } => *len,
+        }
+    }
+
+    fn reader_from(&self, offset: u64) -> std::io::Result<Box<dyn Read + Send>> {
+        let total = self.len();
+        if let Some(t) = &self.tracker {
+            let start_pct = 12u8.saturating_add(
+                ((offset.saturating_mul(84)) / total.max(1)).min(84) as u8,
+            );
+            t.last_pct.store(start_pct, Ordering::Relaxed);
+            t.emit("uploading", start_pct, offset, total);
+        }
+        match &self.backing {
+            CipherBacking::Memory(bytes) => {
+                let mut cur = std::io::Cursor::new(Arc::clone(bytes));
+                cur.set_position(offset.min(total));
+                Ok(Box::new(ProgressReader {
+                    inner: cur,
+                    pos: offset.min(total),
+                    total,
+                    tracker: self.tracker.clone(),
+                }))
+            }
+            CipherBacking::TempFile { path, .. } => {
+                let mut file = std::fs::File::open(path)?;
+                file.seek(std::io::SeekFrom::Start(offset.min(total)))?;
+                Ok(Box::new(ProgressReader {
+                    inner: file,
+                    pos: offset.min(total),
+                    total,
+                    tracker: self.tracker.clone(),
+                }))
+            }
+        }
+    }
+}
+
+fn emit_phase(progress: &Option<(AppHandle, String)>, phase: &str, percent: u8, sent: u64, total: u64) {
+    if let Some((app, transfer_id)) = progress {
+        let _ = app.emit(
+            "app:upload-progress",
+            UploadProgressEvent {
+                transfer_id: transfer_id.clone(),
+                phase: phase.to_string(),
+                percent,
+                sent_bytes: sent,
+                total_bytes: total,
+            },
+        );
+    }
 }
 
 impl WaState {
@@ -506,6 +657,90 @@ impl WaState {
         Ok(())
     }
 
+    async fn upload_media_with_progress(
+        &self,
+        client: &Client,
+        payload: UploadPayload,
+        media_type: MediaType,
+        progress: &Option<(AppHandle, String)>,
+    ) -> anyhow::Result<whatsapp_rust::upload::UploadResponse> {
+        let total_plain = match &payload {
+            UploadPayload::Bytes(b) => b.len() as u64,
+            UploadPayload::File(p) => std::fs::metadata(p).map(|m| m.len()).unwrap_or(0),
+        };
+        emit_phase(progress, "encrypting", 5, 0, total_plain);
+
+        let cache_dir = self.media_cache_dir.clone();
+        let (backing, info) = tokio::task::spawn_blocking(move || -> anyhow::Result<(CipherBacking, EncryptedMediaInfo)> {
+            match payload {
+                UploadPayload::Bytes(data) => {
+                    let file_length = data.len() as u64;
+                    let enc = encrypt_media(&data, media_type)?;
+                    drop(data);
+                    let info = EncryptedMediaInfo {
+                        media_key: enc.media_key,
+                        file_sha256: enc.file_sha256,
+                        file_enc_sha256: enc.file_enc_sha256,
+                        file_length,
+                        streaming_sidecar: enc.streaming_sidecar,
+                    };
+                    let arc: Arc<[u8]> = Arc::from(enc.data_to_upload.into_boxed_slice());
+                    Ok((CipherBacking::Memory(arc), info))
+                }
+                UploadPayload::File(path) => {
+                    let meta = std::fs::metadata(&path)?;
+                    let file_length = meta.len();
+                    let src = std::fs::File::open(&path)?;
+                    if file_length <= 24 * 1024 * 1024 {
+                        let mut out = Vec::with_capacity(encrypted_len(file_length as usize));
+                        let info = encrypt_media_streaming(src, &mut out, media_type)?;
+                        let arc: Arc<[u8]> = Arc::from(out.into_boxed_slice());
+                        Ok((CipherBacking::Memory(arc), info))
+                    } else {
+                        let stamp = SystemTime::now()
+                            .duration_since(UNIX_EPOCH)
+                            .map(|d| d.as_nanos())
+                            .unwrap_or(0);
+                        let tmp_path = cache_dir.join(format!(".tmp_up_{stamp}_{}", std::process::id()));
+                        let dst_file = std::fs::File::create(&tmp_path)?;
+                        let mut writer = std::io::BufWriter::with_capacity(64 * 1024, dst_file);
+                        let info = encrypt_media_streaming(src, &mut writer, media_type)?;
+                        drop(writer);
+                        let enc_len = std::fs::metadata(&tmp_path).map(|m| m.len()).unwrap_or(file_length);
+                        let guard = Arc::new(TempCipherFile(Some(tmp_path.clone())));
+                        Ok((
+                            CipherBacking::TempFile {
+                                _guard: guard,
+                                path: tmp_path,
+                                len: enc_len,
+                            },
+                            info,
+                        ))
+                    }
+                }
+            }
+        })
+        .await??;
+
+        let tracker = progress.as_ref().map(|(app, transfer_id)| {
+            Arc::new(ProgressTracker {
+                app: app.clone(),
+                transfer_id: transfer_id.clone(),
+                last_pct: AtomicU8::new(10),
+            })
+        });
+        let source = ProgressSource { backing, tracker };
+        let cipher_len = source.len();
+        emit_phase(progress, "uploading", 12, 0, cipher_len);
+
+        let upload = client
+            .upload_stream(source, info, media_type)
+            .await
+            .map_err(|e| anyhow::anyhow!("media upload failed: {e}"))?;
+        emit_phase(progress, "sending", 97, cipher_len, cipher_len);
+        Ok(upload)
+    }
+
     pub async fn send_image(
         &self,
         chat_jid: &str,
@@ -514,15 +749,44 @@ impl WaState {
         caption: Option<&str>,
         view_once: bool,
     ) -> anyhow::Result<MessageItem> {
+        self.send_image_payload(chat_jid, UploadPayload::Bytes(bytes), mime, caption, view_once, None)
+            .await
+    }
+
+    pub async fn send_image_with_progress(
+        &self,
+        chat_jid: &str,
+        bytes: Vec<u8>,
+        mime: &str,
+        caption: Option<&str>,
+        view_once: bool,
+        progress: Option<(AppHandle, String)>,
+    ) -> anyhow::Result<MessageItem> {
+        self.send_image_payload(chat_jid, UploadPayload::Bytes(bytes), mime, caption, view_once, progress)
+            .await
+    }
+
+    async fn send_image_payload(
+        &self,
+        chat_jid: &str,
+        payload: UploadPayload,
+        mime: &str,
+        caption: Option<&str>,
+        view_once: bool,
+        progress: Option<(AppHandle, String)>,
+    ) -> anyhow::Result<MessageItem> {
         let jid: Jid = chat_jid
             .parse()
             .map_err(|e| anyhow::anyhow!("invalid JID '{chat_jid}': {e}"))?;
         let client = self.connected_client().await?;
+        let src_copy = match &payload {
+            UploadPayload::File(p) if !view_once && std::fs::metadata(p).map(|m| m.len() <= 24 * 1024 * 1024).unwrap_or(false) => Some(p.clone()),
+            _ => None,
+        };
 
-        let upload = client
-            .upload(bytes, MediaType::Image, UploadOptions::default())
-            .await
-            .map_err(|e| anyhow::anyhow!("image upload failed: {e}"))?;
+        let upload = self
+            .upload_media_with_progress(&client, payload, MediaType::Image, &progress)
+            .await?;
 
         let mut img = wa::message::ImageMessage::default();
         img.url = Some(upload.url);
@@ -575,7 +839,12 @@ impl WaState {
             media_proto: proto_bytes,
         };
 
+        if let Some(p) = src_copy {
+            let cache_path = self.media_cache_dir.join(sanitize_filename(&format!("{chat_jid}_{}", item.id)));
+            let _ = std::fs::copy(p, cache_path);
+        }
         self.db.upsert_message_and_chat(&item, None, false)?;
+        emit_phase(&progress, "done", 100, 1, 1);
         Ok(item)
     }
 
@@ -587,7 +856,20 @@ impl WaState {
         caption: Option<&str>,
         view_once: bool,
     ) -> anyhow::Result<MessageItem> {
-        self.send_video_kind(chat_jid, bytes, mime, caption, "video", view_once)
+        self.send_video_kind(chat_jid, UploadPayload::Bytes(bytes), mime, caption, "video", view_once, None)
+            .await
+    }
+
+    pub async fn send_video_with_progress(
+        &self,
+        chat_jid: &str,
+        bytes: Vec<u8>,
+        mime: &str,
+        caption: Option<&str>,
+        view_once: bool,
+        progress: Option<(AppHandle, String)>,
+    ) -> anyhow::Result<MessageItem> {
+        self.send_video_kind(chat_jid, UploadPayload::Bytes(bytes), mime, caption, "video", view_once, progress)
             .await
     }
 
@@ -598,7 +880,7 @@ impl WaState {
         mime: &str,
         caption: Option<&str>,
     ) -> anyhow::Result<MessageItem> {
-        self.send_video_kind(chat_jid, bytes, mime, caption, "gif", false)
+        self.send_video_kind(chat_jid, UploadPayload::Bytes(bytes), mime, caption, "gif", false, None)
             .await
     }
 
@@ -608,28 +890,43 @@ impl WaState {
         bytes: Vec<u8>,
         mime: &str,
     ) -> anyhow::Result<MessageItem> {
-        self.send_video_kind(chat_jid, bytes, mime, None, "ptv", false)
+        self.send_video_kind(chat_jid, UploadPayload::Bytes(bytes), mime, None, "ptv", false, None)
+            .await
+    }
+
+    pub async fn send_video_note_with_progress(
+        &self,
+        chat_jid: &str,
+        bytes: Vec<u8>,
+        mime: &str,
+        progress: Option<(AppHandle, String)>,
+    ) -> anyhow::Result<MessageItem> {
+        self.send_video_kind(chat_jid, UploadPayload::Bytes(bytes), mime, None, "ptv", false, progress)
             .await
     }
 
     async fn send_video_kind(
         &self,
         chat_jid: &str,
-        bytes: Vec<u8>,
+        payload: UploadPayload,
         mime: &str,
         caption: Option<&str>,
         kind: &str,
         view_once: bool,
+        progress: Option<(AppHandle, String)>,
     ) -> anyhow::Result<MessageItem> {
         let jid: Jid = chat_jid
             .parse()
             .map_err(|e| anyhow::anyhow!("invalid JID '{chat_jid}': {e}"))?;
         let client = self.connected_client().await?;
+        let src_copy = match &payload {
+            UploadPayload::File(p) if !view_once && std::fs::metadata(p).map(|m| m.len() <= 24 * 1024 * 1024).unwrap_or(false) => Some(p.clone()),
+            _ => None,
+        };
 
-        let upload = client
-            .upload(bytes, MediaType::Video, UploadOptions::default())
-            .await
-            .map_err(|e| anyhow::anyhow!("video upload failed: {e}"))?;
+        let upload = self
+            .upload_media_with_progress(&client, payload, MediaType::Video, &progress)
+            .await?;
 
         let mut vid = wa::message::VideoMessage::default();
         vid.url = Some(upload.url);
@@ -700,7 +997,14 @@ impl WaState {
             media_proto: proto_bytes,
         };
 
+        if let Some(p) = src_copy {
+            let cache_path = self
+                .media_cache_dir
+                .join(sanitize_filename(&format!("{chat_jid}_{}", item.id)));
+            let _ = std::fs::copy(p, cache_path);
+        }
         self.db.upsert_message_and_chat(&item, None, false)?;
+        emit_phase(&progress, "done", 100, 1, 1);
         Ok(item)
     }
 
@@ -863,6 +1167,40 @@ impl WaState {
         freed
     }
 
+    pub fn prune_media_cache(&self, max_bytes: u64) -> (u64, u64) {
+        let mut files: Vec<(PathBuf, u64, std::time::SystemTime)> = Vec::new();
+        let mut total_bytes = 0u64;
+        if let Ok(entries) = std::fs::read_dir(&self.media_cache_dir) {
+            for entry in entries.flatten() {
+                if let Ok(meta) = entry.metadata() {
+                    if meta.is_file() {
+                        let len = meta.len();
+                        let modified = meta.modified().unwrap_or(UNIX_EPOCH);
+                        total_bytes += len;
+                        files.push((entry.path(), len, modified));
+                    }
+                }
+            }
+        }
+        if total_bytes <= max_bytes {
+            return (0, 0);
+        }
+        files.sort_by_key(|(_, _, t)| *t);
+        let mut freed = 0u64;
+        let mut deleted = 0u64;
+        for (path, len, _) in files {
+            if total_bytes <= max_bytes {
+                break;
+            }
+            if std::fs::remove_file(path).is_ok() {
+                total_bytes = total_bytes.saturating_sub(len);
+                freed += len;
+                deleted += 1;
+            }
+        }
+        (freed, deleted)
+    }
+
     pub async fn send_audio(
         &self,
         chat_jid: &str,
@@ -870,15 +1208,46 @@ impl WaState {
         mime: &str,
         ptt: bool,
     ) -> anyhow::Result<MessageItem> {
+        self.send_audio_payload(chat_jid, UploadPayload::Bytes(bytes), mime, ptt, None)
+            .await
+    }
+
+    pub async fn send_audio_with_progress(
+        &self,
+        chat_jid: &str,
+        bytes: Vec<u8>,
+        mime: &str,
+        ptt: bool,
+        progress: Option<(AppHandle, String)>,
+    ) -> anyhow::Result<MessageItem> {
+        self.send_audio_payload(chat_jid, UploadPayload::Bytes(bytes), mime, ptt, progress)
+            .await
+    }
+
+    async fn send_audio_payload(
+        &self,
+        chat_jid: &str,
+        payload: UploadPayload,
+        mime: &str,
+        ptt: bool,
+        progress: Option<(AppHandle, String)>,
+    ) -> anyhow::Result<MessageItem> {
         let jid: Jid = chat_jid
             .parse()
             .map_err(|e| anyhow::anyhow!("invalid JID '{chat_jid}': {e}"))?;
         let client = self.connected_client().await?;
+        let src_copy = match &payload {
+            UploadPayload::File(p)
+                if std::fs::metadata(p).map(|m| m.len() <= 24 * 1024 * 1024).unwrap_or(false) =>
+            {
+                Some(p.clone())
+            }
+            _ => None,
+        };
 
-        let upload = client
-            .upload(bytes, MediaType::Audio, UploadOptions::default())
-            .await
-            .map_err(|e| anyhow::anyhow!("audio upload failed: {e}"))?;
+        let upload = self
+            .upload_media_with_progress(&client, payload, MediaType::Audio, &progress)
+            .await?;
 
         let mut aud = wa::message::AudioMessage::default();
         aud.url = Some(upload.url);
@@ -920,7 +1289,14 @@ impl WaState {
             media_proto: proto_bytes,
         };
 
+        if let Some(p) = src_copy {
+            let cache_path = self
+                .media_cache_dir
+                .join(sanitize_filename(&format!("{chat_jid}_{}", item.id)));
+            let _ = std::fs::copy(p, cache_path);
+        }
         self.db.upsert_message_and_chat(&item, None, false)?;
+        emit_phase(&progress, "done", 100, 1, 1);
         Ok(item)
     }
 
@@ -932,15 +1308,62 @@ impl WaState {
         mime: &str,
         caption: Option<&str>,
     ) -> anyhow::Result<MessageItem> {
+        self.send_document_payload(
+            chat_jid,
+            UploadPayload::Bytes(bytes),
+            file_name,
+            mime,
+            caption,
+            None,
+        )
+        .await
+    }
+
+    pub async fn send_document_with_progress(
+        &self,
+        chat_jid: &str,
+        bytes: Vec<u8>,
+        file_name: &str,
+        mime: &str,
+        caption: Option<&str>,
+        progress: Option<(AppHandle, String)>,
+    ) -> anyhow::Result<MessageItem> {
+        self.send_document_payload(
+            chat_jid,
+            UploadPayload::Bytes(bytes),
+            file_name,
+            mime,
+            caption,
+            progress,
+        )
+        .await
+    }
+
+    async fn send_document_payload(
+        &self,
+        chat_jid: &str,
+        payload: UploadPayload,
+        file_name: &str,
+        mime: &str,
+        caption: Option<&str>,
+        progress: Option<(AppHandle, String)>,
+    ) -> anyhow::Result<MessageItem> {
         let jid: Jid = chat_jid
             .parse()
             .map_err(|e| anyhow::anyhow!("invalid JID '{chat_jid}': {e}"))?;
         let client = self.connected_client().await?;
+        let src_copy = match &payload {
+            UploadPayload::File(p)
+                if std::fs::metadata(p).map(|m| m.len() <= 24 * 1024 * 1024).unwrap_or(false) =>
+            {
+                Some(p.clone())
+            }
+            _ => None,
+        };
 
-        let upload = client
-            .upload(bytes, MediaType::Document, UploadOptions::default())
-            .await
-            .map_err(|e| anyhow::anyhow!("document upload failed: {e}"))?;
+        let upload = self
+            .upload_media_with_progress(&client, payload, MediaType::Document, &progress)
+            .await?;
 
         let mut doc = wa::message::DocumentMessage::default();
         doc.url = Some(upload.url);
@@ -985,8 +1408,35 @@ impl WaState {
             media_proto: proto_bytes,
         };
 
+        if let Some(p) = src_copy {
+            let cache_path = self
+                .media_cache_dir
+                .join(sanitize_filename(&format!("{chat_jid}_{}", item.id)));
+            let _ = std::fs::copy(p, cache_path);
+        }
         self.db.upsert_message_and_chat(&item, None, false)?;
+        emit_phase(&progress, "done", 100, 1, 1);
         Ok(item)
+    }
+
+    pub async fn send_local_file_with_progress(
+        &self,
+        chat_jid: &str,
+        path: &std::path::Path,
+        kind: &str,
+        mime: &str,
+        file_name: &str,
+        caption: Option<&str>,
+        view_once: bool,
+        progress: Option<(AppHandle, String)>,
+    ) -> anyhow::Result<MessageItem> {
+        let payload = UploadPayload::File(path.to_path_buf());
+        match kind {
+            "image" => self.send_image_payload(chat_jid, payload, mime, caption, view_once, progress).await,
+            "video" => self.send_video_kind(chat_jid, payload, mime, caption, "video", view_once, progress).await,
+            "audio" => self.send_audio_payload(chat_jid, payload, mime, false, progress).await,
+            _ => self.send_document_payload(chat_jid, payload, file_name, mime, caption, progress).await,
+        }
     }
 
     pub async fn send_location(
@@ -2807,7 +3257,8 @@ impl WaState {
         };
 
         let clean_mime = mime.split(';').next().unwrap_or(&mime).trim().to_string();
-        let b64 = base64::engine::general_purpose::STANDARD.encode(bytes);
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        drop(bytes);
         Ok(MediaPayload {
             msg_type,
             mime: clean_mime.clone(),

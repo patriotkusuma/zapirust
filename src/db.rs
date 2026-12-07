@@ -1705,6 +1705,12 @@ impl AppDb {
         }
         Ok(fixed)
     }
+
+    pub fn optimize_memory(&self) {
+        if let Ok(conn) = self.conn.lock() {
+            let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA shrink_memory;");
+        }
+    }
 }
 
 fn is_common_emoji(ch: char) -> bool {

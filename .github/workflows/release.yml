@@ -46,14 +46,14 @@ jobs:
             ## What's New in ZapiRust v__VERSION__
 
             ### Original Themes, Customizer & Multi-Language
-            - **5 Built-in ZapiRust Themes**: Independent theme engine (`Zapi Obsidian`, `Rustacean Forge`, `Electric Cyber`, `Amethyst Dusk`, `Zapi Daylight`) without relying on OS themes.
+            - **6 Built-in ZapiRust Themes**: Independent theme engine (`Zapi Obsidian`, `Rustacean Forge`, `Electric Cyber`, `Amethyst Dusk`, `GitHub Dark`, `Zapi Daylight`) without relying on OS themes.
             - **Custom Theme Builder**: Customize accent, background, sidebar, outgoing & incoming bubble colors live with JSON import/export.
             - **Multi-Language Support (`en`, `id`, `jv`, `ms`, `ja`)**: Instant runtime localization across navigation, Settings, Status, Business Hub, dialogs, and date pills.
 
             ### UI Overhaul, Status Thumbnails & Performance
             - **Two-Pane Desktop Settings & Vector UI**: Modern category-based Settings dialog with pill switches and monochrome SVG icons across toolbars, folders, and cards.
             - **Status Updates Workspace & Peek Thumbnails**: Dedicated right-side `My Status` + `Recent Updates` grid with lightweight local `jpeg_thumbnail` previews, background color swatches, direct status replies, and accurate `HistorySync` sender ownership.
-            - **Instant Chat Switching & Anti-Hang Engine**: Single-IPC `open_chat_snapshot`, `DocumentFragment` timeline batching, single-flight `HistorySync` background lock, debounced search/sync events, bounded link-preview & media queues, clean `<video>`/`<audio>` teardown, and WebKitGTK memory tuning.
+            - **Instant Chat Switching, Inline Upload Progress & RAM Optimizer**: Single-IPC `open_chat_snapshot`, `DocumentFragment` timeline batching, single-flight `HistorySync` lock, WhatsApp-style inline chat attachment bubbles with streaming byte-level upload progress + in-bubble Retry, plus an Engine RAM Optimizer (`optimize_ram`, Linux `malloc_trim`, SQLite `shrink_memory`, 120 MB media cache pruning, and tray Auto-Hibernate).
 
             ### Sync, Messaging, Groups, Channels & Business
             - **Full Two-Way App State Sync**: Archive, Pin, Mute, Star, Read state, Clear/Delete chat, Locked chats, Favorites, Calls history, Online/Last Seen presence, Pin-in-Chat, View Once media, real Poll voting, Forward/Starred, `@mention` & `/` autocomplete, Find in Chat (`Ctrl+F`), and Phone Stickers sync.
