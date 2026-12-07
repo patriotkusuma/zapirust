@@ -1386,6 +1386,91 @@ impl WaState {
                                             batch.push((chat, msgs));
                                         }
 
+                                        if !history.status_v3_messages.is_empty() {
+                                            let mut status_msgs = Vec::new();
+                                            let mut latest_st_ts: i64 = 0;
+                                            let mut latest_st_text = String::new();
+
+                                            for web_msg in &history.status_v3_messages {
+                                                let Some(key) = web_msg.key.as_option() else {
+                                                    continue;
+                                                };
+                                                let Some(msg_id) = key.id.as_ref() else {
+                                                    continue;
+                                                };
+                                                let Some(extracted) = web_msg
+                                                    .message
+                                                    .as_option()
+                                                    .and_then(extract_message_details)
+                                                else {
+                                                    continue;
+                                                };
+                                                let from_me = key.from_me.unwrap_or(false);
+                                                let raw_sender = key
+                                                    .participant
+                                                    .clone()
+                                                    .or_else(|| key.remote_jid.clone())
+                                                    .unwrap_or_else(|| "status@broadcast".to_string());
+                                                let sender_jid = match raw_sender.parse::<Jid>() {
+                                                    Ok(parsed) => canonical_jid(&client, &parsed).await,
+                                                    Err(_) => raw_sender,
+                                                };
+                                                let sender_name = if from_me {
+                                                    "You".to_string()
+                                                } else if let Some(saved) =
+                                                    s.db.resolve_contact_name(&sender_jid)
+                                                {
+                                                    saved
+                                                } else {
+                                                    web_msg
+                                                        .push_name
+                                                        .as_deref()
+                                                        .filter(|n| !n.trim().is_empty())
+                                                        .unwrap_or_else(|| short_jid(&sender_jid))
+                                                        .to_string()
+                                                };
+                                                let ts = web_msg.message_timestamp.unwrap_or(0) as i64;
+                                                if ts >= latest_st_ts {
+                                                    latest_st_ts = ts;
+                                                    latest_st_text = extracted.text.clone();
+                                                }
+                                                status_msgs.push(MessageItem {
+                                                    id: msg_id.clone(),
+                                                    chat_jid: "status@broadcast".to_string(),
+                                                    sender_jid,
+                                                    sender_name,
+                                                    from_me,
+                                                    text: extracted.text,
+                                                    ts,
+                                                    msg_type: extracted.msg_type,
+                                                    edited: false,
+                                                    receipt_status: 0,
+                                                    reactions_json: "{}".to_string(),
+                                                    poll_options_json: extracted.poll_options_json,
+                                                    quoted_id: extracted.quoted_id,
+                                                    quoted_sender: extracted.quoted_sender,
+                                                    quoted_text: extracted.quoted_text,
+                                                    media_mime: extracted.media_mime,
+                                                    media_proto: extracted.media_proto,
+                                                });
+                                            }
+
+                                            if !status_msgs.is_empty() {
+                                                let status_chat = ChatSummary {
+                                                    jid: "status@broadcast".to_string(),
+                                                    name: "Status".to_string(),
+                                                    last_message: latest_st_text,
+                                                    last_ts: latest_st_ts,
+                                                    unread_count: 0,
+                                                    avatar_url: None,
+                                                    pinned: false,
+                                                    muted: false,
+                                                    archived: false,
+                                                };
+                                                batch.push((status_chat, status_msgs));
+                                            }
+                                        }
+
                                         if !batch.is_empty() {
                                             if let Err(e) = s.db.bulk_sync_conversations(batch) {
                                                 eprintln!(
@@ -1546,11 +1631,41 @@ fn extract_message_details(raw_msg: &wa::Message) -> Option<ExtractedMessage> {
     let (quoted_id, quoted_sender, quoted_text) = if let Some(ctx) = ctx_info {
         let qid = ctx.stanza_id.clone();
         let qsender = ctx.participant.clone();
-        let qtext = ctx
-            .quoted_message
-            .as_option()
-            .and_then(|qm| qm.text_content())
-            .map(str::to_string);
+        let qtext = ctx.quoted_message.as_option().and_then(|qm| {
+            if let Some(t) = qm.text_content().filter(|s| !s.trim().is_empty()) {
+                return Some(t.to_string());
+            }
+            let base = qm.get_base_message();
+            if let Some(img) = base.image_message.as_option() {
+                let cap = img.caption.as_deref().unwrap_or("").trim();
+                return Some(if cap.is_empty() { "📷 Photo".into() } else { format!("📷 {cap}") });
+            }
+            if let Some(vid) = base.video_message.as_option() {
+                let cap = vid.caption.as_deref().unwrap_or("").trim();
+                return Some(if cap.is_empty() { "🎥 Video".into() } else { format!("🎥 {cap}") });
+            }
+            if let Some(aud) = base.audio_message.as_option() {
+                return Some(if aud.ptt.unwrap_or(false) { "🎤 Voice Note".into() } else { "🎵 Audio".into() });
+            }
+            if let Some(doc) = base.document_message.as_option() {
+                let fname = doc.file_name.as_deref().unwrap_or("Document");
+                return Some(format!("📄 {fname}"));
+            }
+            if base.sticker_message.is_set() {
+                return Some("🧩 Sticker".into());
+            }
+            if base.location_message.is_set() || base.live_location_message.is_set() {
+                return Some("📍 Location".into());
+            }
+            if let Some(poll) = base.poll_creation_message.as_option() {
+                let name = poll.name.as_deref().unwrap_or("Poll");
+                return Some(format!("📊 {name}"));
+            }
+            if base.contact_message.is_set() || base.contacts_array_message.is_set() {
+                return Some("👤 Contact".into());
+            }
+            None
+        });
         (qid, qsender, qtext)
     } else {
         (None, None, None)

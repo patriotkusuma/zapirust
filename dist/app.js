@@ -20,6 +20,8 @@ const state = {
   mediaRecorder: null,
   audioChunks: [],
   lockMode: "unlock",
+  status: "connecting",
+  lastQrSvg: null,
 };
 
 const el = {
@@ -30,6 +32,8 @@ const el = {
   navTabs: document.getElementById("nav-tabs"),
   chatList: document.getElementById("chat-list"),
   emptyState: document.getElementById("empty-state"),
+  emptyDesc: document.getElementById("empty-desc"),
+  emptyLinkBtn: document.getElementById("empty-link-btn"),
   chatView: document.getElementById("chat-view"),
   activeAvatar: document.getElementById("active-avatar"),
   activeName: document.getElementById("active-name"),
@@ -59,6 +63,26 @@ const el = {
   msgInput: document.getElementById("msg-input"),
   qrModal: document.getElementById("qr-modal"),
   qrContainer: document.getElementById("qr-container"),
+  qrClose: document.getElementById("qr-close"),
+  statusViewerModal: document.getElementById("status-viewer-modal"),
+  svBars: document.getElementById("sv-bars"),
+  svAvatar: document.getElementById("sv-avatar"),
+  svName: document.getElementById("sv-name"),
+  svTime: document.getElementById("sv-time"),
+  svCounter: document.getElementById("sv-counter"),
+  svPause: document.getElementById("sv-pause"),
+  svClose: document.getElementById("sv-close"),
+  svPrev: document.getElementById("sv-prev"),
+  svNext: document.getElementById("sv-next"),
+  svStage: document.getElementById("sv-stage"),
+  svCaption: document.getElementById("sv-caption"),
+  toastContainer: document.getElementById("toast-container"),
+  dialogModal: document.getElementById("dialog-modal"),
+  dialogTitle: document.getElementById("dialog-title"),
+  dialogMessage: document.getElementById("dialog-message"),
+  dialogInput: document.getElementById("dialog-input"),
+  dialogCancel: document.getElementById("dialog-cancel"),
+  dialogOk: document.getElementById("dialog-ok"),
   newChatBtn: document.getElementById("new-chat-btn"),
   contactsBtn: document.getElementById("contacts-btn"),
   themeBtn: document.getElementById("theme-btn"),
@@ -172,10 +196,105 @@ function formatWhatsAppText(raw) {
   return html;
 }
 
+function showToast(message, type = "error") {
+  if (!el.toastContainer) return;
+  const toast = document.createElement("div");
+  toast.className = `toast ${type}`;
+  const span = document.createElement("span");
+  span.textContent = String(message || "");
+  toast.append(span);
+  toast.onclick = () => toast.remove();
+  el.toastContainer.append(toast);
+  setTimeout(() => {
+    if (toast.isConnected) toast.remove();
+  }, 4200);
+}
+
+window.alert = (msg) => showToast(msg, "error");
+
+function openCustomDialog({ title, message, input = false, defaultValue = "", okText = "OK", danger = false }) {
+  return new Promise((resolve) => {
+    el.dialogTitle.textContent = title;
+    el.dialogMessage.textContent = message;
+    el.dialogOk.textContent = okText;
+    el.dialogOk.className = danger ? "btn-danger" : "btn-primary";
+    if (input) {
+      el.dialogInput.classList.remove("hidden");
+      el.dialogInput.value = defaultValue || "";
+    } else {
+      el.dialogInput.classList.add("hidden");
+      el.dialogInput.value = "";
+    }
+    el.dialogModal.classList.remove("hidden");
+    if (input) {
+      el.dialogInput.focus();
+      el.dialogInput.select();
+    } else {
+      el.dialogOk.focus();
+    }
+
+    const cleanup = (val) => {
+      el.dialogModal.classList.add("hidden");
+      el.dialogOk.onclick = null;
+      el.dialogCancel.onclick = null;
+      el.dialogInput.onkeydown = null;
+      resolve(val);
+    };
+    el.dialogCancel.onclick = () => cleanup(input ? null : false);
+    el.dialogOk.onclick = () => cleanup(input ? el.dialogInput.value : true);
+    el.dialogInput.onkeydown = (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        cleanup(el.dialogInput.value);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        cleanup(null);
+      }
+    };
+  });
+}
+
+function showConfirm(title, message, danger = false, okText = "Confirm") {
+  return openCustomDialog({ title, message, input: false, danger, okText });
+}
+
+function showPrompt(title, message, defaultValue = "") {
+  return openCustomDialog({ title, message, input: true, defaultValue, okText: "Save" });
+}
+
 function formatTime(ts) {
   if (!ts) return "";
   const d = new Date(ts * 1000);
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function getDateKey(ts) {
+  if (!ts) return "";
+  const d = new Date(ts * 1000);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function formatDatePill(ts) {
+  if (!ts) return "";
+  const d = new Date(ts * 1000);
+  const key = getDateKey(ts);
+  const now = new Date();
+  const todayKey = getDateKey(Math.floor(now.getTime() / 1000));
+  const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const yestKey = getDateKey(Math.floor(yest.getTime() / 1000));
+  if (key === todayKey) return "Today";
+  if (key === yestKey) return "Yesterday";
+  return d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+}
+
+function formatStatusTime(ts) {
+  if (!ts) return "";
+  const pill = formatDatePill(ts);
+  const t = formatTime(ts);
+  return pill === "Today" || pill === "Yesterday" ? `${pill}, ${t}` : `${pill} ${t}`;
 }
 
 function initials(name) {
@@ -199,6 +318,7 @@ function renderAvatar(container, name, avatarUrl) {
 }
 
 function setStatus(status, qrSvg = null) {
+  state.status = status;
   el.statusDot.className = "dot " + status;
   const labels = {
     connecting: "Connecting...",
@@ -209,13 +329,68 @@ function setStatus(status, qrSvg = null) {
   };
   el.statusText.textContent = labels[status] || status;
 
-  if (status === "qr" && qrSvg) {
-    el.qrContainer.innerHTML = qrSvg;
-    el.qrModal.classList.remove("hidden");
+  const canOpenQr = status === "qr" || status === "logged_out" || status === "error";
+  el.statusText.classList.toggle("clickable", canOpenQr);
+
+  if (status === "qr") {
+    if (qrSvg) {
+      state.lastQrSvg = qrSvg;
+      el.qrContainer.innerHTML = qrSvg;
+      el.qrModal.classList.remove("hidden");
+    } else if (state.lastQrSvg) {
+      el.qrContainer.innerHTML = state.lastQrSvg;
+    } else {
+      invoke("get_status", { accountId: state.activeAccountId }).then((snap) => {
+        if (snap && snap.status === "qr" && snap.qr_svg) {
+          state.lastQrSvg = snap.qr_svg;
+          el.qrContainer.innerHTML = snap.qr_svg;
+          el.qrModal.classList.remove("hidden");
+        }
+      }).catch(() => {});
+    }
+    if (el.emptyDesc) el.emptyDesc.textContent = "This account is not linked yet. Scan the QR code with WhatsApp on your phone.";
+    if (el.emptyLinkBtn) {
+      el.emptyLinkBtn.textContent = "Scan QR Code to Link Device";
+      el.emptyLinkBtn.classList.remove("hidden");
+    }
+  } else if (status === "connected") {
+    state.lastQrSvg = null;
+    el.qrModal.classList.add("hidden");
+    if (el.emptyDesc) el.emptyDesc.textContent = "Fast, native multi-account WhatsApp client. Select a conversation or start a new chat.";
+    if (el.emptyLinkBtn) el.emptyLinkBtn.classList.add("hidden");
+  } else if (status === "connecting") {
+    el.qrModal.classList.add("hidden");
+    if (el.emptyDesc) el.emptyDesc.textContent = "Connecting to WhatsApp... QR code will appear automatically if this device is not linked yet.";
+    if (el.emptyLinkBtn) el.emptyLinkBtn.classList.add("hidden");
   } else {
     el.qrModal.classList.add("hidden");
+    if (el.emptyDesc) el.emptyDesc.textContent = "Session disconnected or logged out. Reconnect to generate a fresh QR code.";
+    if (el.emptyLinkBtn) {
+      el.emptyLinkBtn.textContent = "Reconnect & Show QR";
+      el.emptyLinkBtn.classList.remove("hidden");
+    }
   }
 }
+
+async function openOrRefreshQr() {
+  if (state.status === "qr" && state.lastQrSvg) {
+    el.qrContainer.innerHTML = state.lastQrSvg;
+    el.qrModal.classList.remove("hidden");
+    return;
+  }
+  const snap = await invoke("get_status", { accountId: state.activeAccountId });
+  if (snap && snap.status === "qr" && snap.qr_svg) {
+    setStatus("qr", snap.qr_svg);
+  } else {
+    await switchToAccount(state.activeAccountId);
+  }
+}
+
+if (el.emptyLinkBtn) el.emptyLinkBtn.addEventListener("click", openOrRefreshQr);
+el.statusText.addEventListener("click", () => {
+  if (el.statusText.classList.contains("clickable")) openOrRefreshQr();
+});
+if (el.qrClose) el.qrClose.addEventListener("click", () => el.qrModal.classList.add("hidden"));
 
 async function refreshAccounts() {
   state.accounts = await invoke("list_accounts");
@@ -347,7 +522,7 @@ function renderAccountBar() {
     renameBtn.innerHTML = SVG.edit;
     renameBtn.title = "Rename active account";
     renameBtn.onclick = async () => {
-      const next = prompt("Rename account label:", active.label);
+      const next = await showPrompt("Rename Account", "Enter a new label for this account:", active.label);
       if (next && next.trim()) {
         await invoke("rename_account", { accountId: active.id, label: next.trim() });
         await refreshAccounts();
@@ -362,7 +537,8 @@ function renderAccountBar() {
       delBtn.innerHTML = SVG.trash;
       delBtn.title = "Remove active account";
       delBtn.onclick = async () => {
-        if (!confirm(`Remove account "${active.label}"?`)) return;
+        const ok = await showConfirm("Remove Account", `Remove account "${active.label}" and its local session?`, true, "Remove");
+        if (!ok) return;
         const nextId = await invoke("remove_account", { accountId: active.id });
         await switchToAccount(nextId);
       };
@@ -459,6 +635,217 @@ async function refreshChats() {
   renderChatList();
 }
 
+const statusMediaCache = new Map();
+const svState = {
+  groups: [],
+  groupIdx: 0,
+  itemIdx: 0,
+  paused: false,
+  timer: null,
+};
+
+function createSegmentedRingSvg(count) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 44 44");
+  svg.setAttribute("class", "status-ring-svg");
+  const r = 20;
+  const c = 2 * Math.PI * r;
+  const segs = Math.max(1, Math.min(count, 16));
+  const gap = segs > 1 ? 4 : 0;
+  const segLen = Math.max(2, (c - segs * gap) / segs);
+
+  for (let i = 0; i < segs; i++) {
+    const circle = document.createElementNS(ns, "circle");
+    circle.setAttribute("cx", "22");
+    circle.setAttribute("cy", "22");
+    circle.setAttribute("r", String(r));
+    circle.setAttribute("fill", "none");
+    circle.setAttribute("stroke", "#00a884");
+    circle.setAttribute("stroke-width", "2.2");
+    circle.setAttribute("stroke-linecap", "round");
+    circle.setAttribute("stroke-dasharray", `${segLen} ${c - segLen}`);
+    const angle = -90 + (360 / segs) * i;
+    circle.setAttribute("transform", `rotate(${angle} 22 22)`);
+    svg.append(circle);
+  }
+  return svg;
+}
+
+function groupStatusUpdates(updates) {
+  const map = new Map();
+  for (const st of updates) {
+    const key = st.sender_jid || st.sender_name || st.id;
+    if (!map.has(key)) {
+      map.set(key, {
+        senderJid: st.sender_jid,
+        senderName: st.sender_name,
+        items: [],
+      });
+    }
+    map.get(key).items.push(st);
+  }
+  const groups = Array.from(map.values());
+  for (const g of groups) {
+    g.items.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    g.latest = g.items[g.items.length - 1];
+  }
+  groups.sort((a, b) => (b.latest.ts || 0) - (a.latest.ts || 0));
+  return groups;
+}
+
+function stopStatusTimer() {
+  clearTimeout(svState.timer);
+  svState.timer = null;
+}
+
+function closeStatusViewer() {
+  stopStatusTimer();
+  svState.groups = [];
+  el.svStage.innerHTML = "";
+  el.svBars.innerHTML = "";
+  el.svCaption.classList.add("hidden");
+  el.statusViewerModal.classList.add("hidden");
+}
+
+function nextStatusItem() {
+  stopStatusTimer();
+  const group = svState.groups[svState.groupIdx];
+  if (!group) return closeStatusViewer();
+  if (svState.itemIdx + 1 < group.items.length) {
+    svState.itemIdx++;
+    renderStatusViewerItem();
+  } else if (svState.groupIdx + 1 < svState.groups.length) {
+    svState.groupIdx++;
+    svState.itemIdx = 0;
+    renderStatusViewerItem();
+  } else {
+    closeStatusViewer();
+  }
+}
+
+function prevStatusItem() {
+  stopStatusTimer();
+  if (svState.itemIdx > 0) {
+    svState.itemIdx--;
+    renderStatusViewerItem();
+  } else if (svState.groupIdx > 0) {
+    svState.groupIdx--;
+    const prevGroup = svState.groups[svState.groupIdx];
+    svState.itemIdx = Math.max(0, prevGroup.items.length - 1);
+    renderStatusViewerItem();
+  }
+}
+
+function scheduleStatusAdvance(ms = 6000) {
+  stopStatusTimer();
+  if (svState.paused) return;
+  svState.timer = setTimeout(() => nextStatusItem(), ms);
+}
+
+async function renderStatusViewerItem() {
+  stopStatusTimer();
+  const group = svState.groups[svState.groupIdx];
+  if (!group) return closeStatusViewer();
+  const st = group.items[svState.itemIdx];
+  if (!st) return closeStatusViewer();
+
+  renderAvatar(el.svAvatar, group.senderName, null);
+  el.svName.textContent = group.senderName;
+  el.svTime.textContent = formatStatusTime(st.ts);
+  el.svCounter.textContent = `${svState.itemIdx + 1} / ${group.items.length}`;
+  el.svPause.textContent = svState.paused ? "▶" : "⏸";
+
+  el.svBars.innerHTML = "";
+  group.items.forEach((_, idx) => {
+    const track = document.createElement("div");
+    track.className = "sv-bar-track" + (idx < svState.itemIdx ? " done" : "");
+    const fill = document.createElement("div");
+    fill.className = "sv-bar-fill";
+    track.append(fill);
+    el.svBars.append(track);
+    if (idx === svState.itemIdx && st.msg_type !== "video" && !svState.paused) {
+      requestAnimationFrame(() => {
+        fill.style.transitionDuration = "6000ms";
+        track.classList.add("active");
+      });
+    }
+  });
+
+  el.svStage.innerHTML = "";
+  el.svCaption.classList.add("hidden");
+  el.svCaption.textContent = "";
+
+  if (st.msg_type === "image" || st.msg_type === "sticker" || st.msg_type === "video") {
+    const loading = document.createElement("div");
+    loading.className = "preview-loading";
+    loading.textContent = `Loading ${st.msg_type} status...`;
+    el.svStage.append(loading);
+
+    if (st.text && !st.text.startsWith("[")) {
+      el.svCaption.textContent = st.text;
+      el.svCaption.classList.remove("hidden");
+    }
+
+    try {
+      const cacheKey = `${state.activeAccountId}:${st.id}`;
+      let res = statusMediaCache.get(cacheKey);
+      if (!res) {
+        res = await invoke("download_media", {
+          accountId: state.activeAccountId,
+          chatJid: "status@broadcast",
+          msgId: st.id,
+        });
+        statusMediaCache.set(cacheKey, res);
+      }
+      if (el.statusViewerModal.classList.contains("hidden")) return;
+      const curGroup = svState.groups[svState.groupIdx];
+      if (!curGroup || curGroup.items[svState.itemIdx] !== st) return;
+
+      el.svStage.innerHTML = "";
+      if (res.msg_type === "video") {
+        const vid = document.createElement("video");
+        vid.controls = true;
+        vid.autoplay = !svState.paused;
+        vid.playsInline = true;
+        vid.src = res.data_url;
+        vid.onended = () => nextStatusItem();
+        el.svStage.append(vid);
+      } else {
+        const img = document.createElement("img");
+        img.src = res.data_url;
+        el.svStage.append(img);
+        scheduleStatusAdvance(6000);
+      }
+    } catch (err) {
+      el.svStage.innerHTML = `<div class="preview-loading">Failed to load media: ${escapeHtml(String(err))}</div>`;
+    }
+  } else {
+    const card = document.createElement("div");
+    card.className = "sv-text-card";
+    card.innerHTML = formatWhatsAppText(st.text || "[Status]");
+    el.svStage.append(card);
+    scheduleStatusAdvance(6000);
+  }
+}
+
+function openStatusViewer(groups, groupIdx, itemIdx = 0) {
+  svState.groups = groups;
+  svState.groupIdx = groupIdx;
+  svState.itemIdx = itemIdx;
+  svState.paused = false;
+  el.statusViewerModal.classList.remove("hidden");
+  renderStatusViewerItem();
+}
+
+el.svClose.addEventListener("click", closeStatusViewer);
+el.svPrev.addEventListener("click", prevStatusItem);
+el.svNext.addEventListener("click", nextStatusItem);
+el.svPause.addEventListener("click", () => {
+  svState.paused = !svState.paused;
+  renderStatusViewerItem();
+});
+
 function renderStatusList() {
   el.chatList.innerHTML = "";
   if (state.statusUpdates.length === 0) {
@@ -470,25 +857,18 @@ function renderStatusList() {
     el.chatList.append(empty);
     return;
   }
-  for (const st of state.statusUpdates) {
+  const groups = groupStatusUpdates(state.statusUpdates);
+  groups.forEach((g, idx) => {
     const item = document.createElement("div");
     item.className = "chat-item";
-    item.onclick = () => {
-      state.activeJid = "status@broadcast";
-      state.activeChat = null;
-      el.emptyState.classList.add("hidden");
-      el.chatView.classList.remove("hidden");
-      renderAvatar(el.activeAvatar, st.sender_name, null);
-      el.activeName.textContent = `Status: ${st.sender_name}`;
-      el.activeJid.textContent = formatTime(st.ts);
-      el.composer.classList.add("hidden");
-      el.messageList.innerHTML = "";
-      appendMessageBubble(st);
-    };
+    item.onclick = () => openStatusViewer(groups, idx, 0);
 
+    const wrap = document.createElement("div");
+    wrap.className = "status-avatar-wrap";
     const avatar = document.createElement("div");
     avatar.className = "avatar";
-    renderAvatar(avatar, st.sender_name, null);
+    renderAvatar(avatar, g.senderName, null);
+    wrap.append(createSegmentedRingSvg(g.items.length), avatar);
 
     const info = document.createElement("div");
     info.className = "chat-info";
@@ -496,19 +876,20 @@ function renderStatusList() {
     top.className = "chat-top";
     const nameEl = document.createElement("span");
     nameEl.className = "chat-name";
-    nameEl.textContent = st.sender_name;
+    nameEl.textContent = g.senderName;
     const timeEl = document.createElement("span");
     timeEl.className = "chat-time";
-    timeEl.textContent = formatTime(st.ts);
+    timeEl.textContent = formatStatusTime(g.latest.ts);
     top.append(nameEl, timeEl);
 
     const preview = document.createElement("div");
     preview.className = "chat-preview";
-    preview.textContent = st.text;
+    const cnt = g.items.length;
+    preview.textContent = `${cnt} update${cnt > 1 ? "s" : ""} • ${g.latest.text || `[${g.latest.msg_type}]`}`;
     info.append(top, preview);
-    item.append(avatar, info);
+    item.append(wrap, info);
     el.chatList.append(item);
-  }
+  });
 }
 
 function renderCallLogs() {
@@ -684,6 +1065,7 @@ async function selectChat(jid, name, avatarUrl = null, chatObj = null) {
 
 function renderMessages(msgs) {
   el.messageList.innerHTML = "";
+  el.messageList.dataset.lastDateKey = "";
   if (msgs.length >= 100) {
     addLoadOlderButton();
   } else if (msgs.length > 0 && state.activeJid && !state.activeJid.endsWith("@newsletter")) {
@@ -845,6 +1227,18 @@ async function attachLinkPreviewCard(bubble, afterEl, url) {
 }
 
 function appendMessageBubble(m) {
+  const dk = getDateKey(m.ts);
+  if (dk && el.messageList.dataset.lastDateKey !== dk) {
+    el.messageList.dataset.lastDateKey = dk;
+    const sep = document.createElement("div");
+    sep.className = "date-separator";
+    sep.dataset.dateKey = dk;
+    const pill = document.createElement("span");
+    pill.className = "date-pill";
+    pill.textContent = formatDatePill(m.ts);
+    sep.append(pill);
+    el.messageList.appendChild(sep);
+  }
   el.messageList.appendChild(createMessageElement(m));
 }
 
@@ -865,17 +1259,39 @@ function createMessageElement(m) {
 
   if (m.quoted_id || m.quoted_text) {
     const qbox = document.createElement("div");
-    qbox.className = "quoted-box";
+    qbox.className = "quoted-box" + (m.quoted_id ? " clickable" : "");
     if (m.quoted_sender) {
       const qs = document.createElement("div");
       qs.className = "quoted-sender";
-      qs.textContent = m.quoted_sender.split("@")[0];
+      qs.textContent = m.quoted_sender === "me" ? "You" : m.quoted_sender.split("@")[0];
       qbox.append(qs);
+    }
+    let qBodyText = m.quoted_text;
+    if (!qBodyText && m.quoted_id) {
+      const orig = el.messageList.querySelector(`[data-msg-id="${CSS.escape(m.quoted_id)}"] .msg-body`);
+      if (orig && orig.textContent) qBodyText = orig.textContent.trim();
     }
     const qt = document.createElement("div");
     qt.className = "quoted-text";
-    qt.textContent = m.quoted_text || "[Quoted message]";
+    qt.textContent = qBodyText || "Original message";
     qbox.append(qt);
+
+    if (m.quoted_id) {
+      qbox.title = "Jump to original message";
+      qbox.onclick = (e) => {
+        e.stopPropagation();
+        const targetRow = el.messageList.querySelector(`[data-msg-id="${CSS.escape(m.quoted_id)}"]`);
+        if (targetRow) {
+          targetRow.scrollIntoView({ behavior: "smooth", block: "center" });
+          targetRow.classList.remove("msg-highlight");
+          void targetRow.offsetWidth;
+          targetRow.classList.add("msg-highlight");
+          setTimeout(() => targetRow.classList.remove("msg-highlight"), 1900);
+        } else {
+          showToast("Original message is older than loaded view — load older messages to jump to it", "info");
+        }
+      };
+    }
     bubble.append(qbox);
   }
 
@@ -1965,7 +2381,8 @@ el.contactAddBtn.addEventListener("click", async () => {
 });
 
 el.logoutBtn.addEventListener("click", async () => {
-  if (!confirm("Logout and unlink this device from WhatsApp?")) return;
+  const ok = await showConfirm("Logout", "Logout and unlink this device from WhatsApp?", true, "Logout");
+  if (!ok) return;
   state.activeJid = null;
   state.activeChat = null;
   setReplyTarget(null);
@@ -2230,8 +2647,34 @@ if (el.themeBtn) {
 }
 
 document.addEventListener("keydown", (e) => {
+  if (!el.statusViewerModal.classList.contains("hidden")) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeStatusViewer();
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      nextStatusItem();
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      prevStatusItem();
+    } else if (e.key === " ") {
+      e.preventDefault();
+      svState.paused = !svState.paused;
+      renderStatusViewerItem();
+    }
+    return;
+  }
+
   if (e.key === "Escape") {
     ctxMenu.classList.add("hidden");
+    if (!el.dialogModal.classList.contains("hidden")) {
+      el.dialogCancel.click();
+      return;
+    }
+    if (!el.qrModal.classList.contains("hidden")) {
+      el.qrModal.classList.add("hidden");
+      return;
+    }
     if (!el.mediaPreviewModal.classList.contains("hidden")) {
       closeMediaPreview();
       return;

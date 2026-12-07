@@ -63,7 +63,8 @@
       <div id="empty-state" class="empty-state">
         <img src="logo.svg" class="empty-logo" alt="ZapiRust" />
         <h2>ZapiRust</h2>
-        <p>Fast, native multi-account WhatsApp client. Select a conversation or start a new chat.</p>
+        <p id="empty-desc">Fast, native multi-account WhatsApp client. Select a conversation or start a new chat.</p>
+        <button id="empty-link-btn" type="button" class="btn-primary hidden" style="margin-top:14px">Scan QR Code to Link Device</button>
       </div>
 
       <section id="chat-view" class="chat-view hidden">
@@ -150,6 +151,9 @@
       <h3>Link WhatsApp Device</h3>
       <p>Open WhatsApp on your phone &gt; Linked Devices &gt; Link a Device</p>
       <div id="qr-container" class="qr-container"></div>
+      <div class="modal-actions" style="justify-content:center; margin-top:14px">
+        <button id="qr-close" type="button" class="btn-secondary">Close</button>
+      </div>
     </div>
   </div>
 
@@ -252,6 +256,46 @@
       <div class="modal-actions">
         <button id="preview-cancel" type="button" class="btn-secondary">Cancel</button>
         <button id="preview-send" type="button" class="btn-primary">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="status-viewer-modal" class="status-viewer hidden">
+    <div class="sv-shell">
+      <div id="sv-bars" class="sv-bars"></div>
+      <div class="sv-header">
+        <div class="sv-user">
+          <div id="sv-avatar" class="avatar">?</div>
+          <div>
+            <div id="sv-name" class="sv-name"></div>
+            <div id="sv-time" class="sv-time"></div>
+          </div>
+        </div>
+        <div class="sv-actions">
+          <span id="sv-counter" class="sv-counter"></span>
+          <button id="sv-pause" type="button" class="icon-btn sv-icon-btn" title="Pause / Play">⏸</button>
+          <button id="sv-close" type="button" class="icon-btn sv-icon-btn" title="Close (Esc)">✕</button>
+        </div>
+      </div>
+      <div class="sv-stage-wrap">
+        <button id="sv-prev" type="button" class="sv-nav sv-prev" title="Previous">‹</button>
+        <div id="sv-stage" class="sv-stage"></div>
+        <button id="sv-next" type="button" class="sv-nav sv-next" title="Next">›</button>
+      </div>
+      <div id="sv-caption" class="sv-caption hidden"></div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <div id="dialog-modal" class="modal hidden" style="z-index:130">
+    <div class="modal-card">
+      <h3 id="dialog-title">Confirm</h3>
+      <p id="dialog-message"></p>
+      <input id="dialog-input" type="text" class="hidden" />
+      <div class="modal-actions">
+        <button id="dialog-cancel" type="button" class="btn-secondary">Cancel</button>
+        <button id="dialog-ok" type="button" class="btn-primary">OK</button>
       </div>
     </div>
   </div>

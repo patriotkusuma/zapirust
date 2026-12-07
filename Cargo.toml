@@ -1,6 +1,6 @@
 [package]
 name = "zapirust"
-version = "0.1.0"
+version = "0.1.1"
 description = "Lightweight native WhatsApp client powered by whatsapp-rust and Tauri v2"
 edition = "2021"
 

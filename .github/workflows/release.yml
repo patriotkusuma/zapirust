@@ -42,7 +42,19 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: 'ZapiRust v__VERSION__'
-          releaseBody: 'Automated Linux (.deb / .AppImage) and Windows (.msi / .exe) builds of ZapiRust.'
-          releaseDraft: true
+          releaseBody: |
+            ## What's New in ZapiRust v__VERSION__
+
+            ### New Features & Improvements
+            - **Grouped WhatsApp-Style Status Viewer**: Statuses are now grouped per contact with a segmented green ring indicator and an interactive fullscreen Story viewer (segmented progress bars, photo/video/text rendering, pause/play with `Space`, `←`/`→` navigation, `Esc` to close).
+            - **Status Sync on Link (`status_v3_messages`)**: Initial/recent `HistorySync` now imports existing active statuses from your phone into `status@broadcast` with canonical JID resolution.
+            - **Date Grouping in Chats**: Messages are automatically grouped under date separator pills (`Today`, `Yesterday`, `Mon, 7 Dec 2026`, etc.) for both history and live messages.
+            - **Clickable Quoted Messages & Rich Quote Previews**: Clicking a quoted reply scrolls directly to and highlights the original message; quotes now display actual media summaries (`📷 Photo`, `🎥 Video`, `🎤 Voice Note`, `📄 Document`, `📍 Location`, `📊 Poll`) or DOM fallback text instead of `[Quoted message]`.
+            - **Custom Toasts & Dialogs**: Replaced native browser `alert()`, `confirm()`, and `prompt()` dialogs with themed floating toast notifications and custom modal dialogs.
+            - **Fresh Session QR Reliability**: Fixed `wa:status` closing the QR modal right after `wa:qr`, and added an explicit `"Scan QR Code to Link Device"` prompt + clickable `"Scan QR"` status pill.
+
+            ---
+            Powered by [`oxidezap/whatsapp-rust`](https://github.com/oxidezap/whatsapp-rust) + Tauri v2 + SQLite FTS5.
+          releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
