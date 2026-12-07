@@ -15,33 +15,39 @@
 </div>
 
 <p align="center">
-  <img src="docs/preview.png" alt="ZapiRust Desktop UI Preview" width="900" />
+  <img src="docs/preview.png" alt="ZapiRust v0.2.0 Desktop UI Preview — Inline Upload Progress & Modern Chat" width="900" />
 </p>
+
+<details>
+<summary>More v0.2.0 UI Screenshots (GitHub Dark + Status Peek &amp; 6-Theme Customizer)</summary>
+<p align="center">
+  <img src="docs/preview-status.png" alt="ZapiRust Status Updates Workspace on GitHub Dark Theme" width="900" />
+</p>
+<p align="center">
+  <img src="docs/preview-themes.png" alt="ZapiRust Settings — 6 Themes, Custom Color Builder & Multi-Language" width="900" />
+</p>
+</details>
 
 ---
 
 ## Features
 
-- **Multi-Account Support**: Add, rename, switch, and remove multiple WhatsApp accounts with isolated local session directories and per-account unread badges.
-- **Full Messaging Experience**:
-  - Send & receive messages with WhatsApp text formatting (`*bold*`, `_italic_`, `~strikethrough~`, `` `inline code` ``, and fenced code blocks).
-  - Quote/reply to messages, edit sent messages, delete for everyone (revoke) or delete for me, and react with emojis.
-  - Delivery & read receipt ticks, typing/presence indicators, and on-demand older message history sync from your phone.
-  - Automatic LID-to-PN chat canonicalization so conversations stay unified.
-- **Drag & Drop + Pre-Send Media Preview**:
-  - Drag and drop files directly from your file manager, paste screenshots/files with `Ctrl+V`, or attach multiple files at once.
-  - Interactive pre-send preview modal with `<img>` preview, playable `<video>` preview, `<audio>` player, and document cards (extension badge, filename, file size) plus per-file captions.
-- **Rich Content & Link Previews**:
-  - Live OpenGraph link previews both in the message composer (dismissible) and inside chat bubbles.
-  - Record and send voice notes, share GPS coordinates/locations, and create multi-option polls.
-- **Organized Inbox & Fast Search**:
-  - Dedicated tabs for **Chats**, **Archived**, **Status**, **Channels**, and **Calls**.
-  - Real two-way archive/unarchive sync with your phone, plus chat pinning and muting.
-  - Instant full-text message search powered by **SQLite FTS5** alongside contact search and management.
-- **Native Desktop Integration**:
-  - System tray icon with unread count tooltip, close-to-tray behavior, desktop notifications, and single-instance lock.
-  - Optional **App Lock PIN** to protect access to the app.
-  - Custom native-feeling context menus and Linux WebKitGTK memory/cache tuning.
+- **Multi-Account Support**: Add, rename, switch, and remove multiple WhatsApp accounts with isolated local session directories, separate SQLite stores, `Ctrl+1..9` switching, and per-account unread badges.
+- **6 Pure Themes, Customizer & Multi-Language UI**:
+  - Built-in theme engine (`Zapi Obsidian`, `Rustacean Forge`, `Electric Cyber`, `Amethyst Dusk`, `GitHub Dark`, and `Zapi Daylight`) decoupled from OS themes.
+  - Live **Custom Theme Builder** with Accent, Canvas, Sidebar, Panel, Sent Bubble, and In Bubble color pickers, luminance-based automatic contrast, and JSON theme import/export.
+  - Instant **Multi-Language Switching** (`en`, `id`, `jv`, `ms`, `ja`) across navigation, menus, Status, Business Hub, Settings, and date pills without restarting.
+- **WhatsApp-Style Inline Attachment Sending & Preview**:
+  - Drag and drop files, paste screenshots (`Ctrl+V`), or multi-select photos, videos, audio, and documents in the pre-send modal.
+  - Clicking **Send** closes the preview immediately and streams uploads right inside the active chat bubble using `encrypt_media_streaming` + `upload_stream` with live byte-level progress (`app:upload-progress`), instant local cache preview, and in-bubble **Retry / Remove** on error.
+- **Status Workspace & Peek Thumbnails**:
+  - Dedicated right-side `Status Updates` workspace (`My Status` + `Recent Updates` grid) with local `jpeg_thumbnail` peek previews, colored text status swatches, segmented rings, fullscreen viewer, and accurate multi-account ownership.
+- **Full Messaging, Business Hub & App State Sync**:
+  - Two-way sync for Archive, Pin, Mute, Star, Read state, Clear/Delete chat, Locked Chats (PIN protected), Favorites, Call Logs, Online/Last Seen presence, real Poll voting, Pin-in-Chat, View Once media, Phone Sticker sync, Business Catalog / Profile / Order Inspector, Communities, and Channels.
+  - OpenGraph Composer & Bubble Link Previews, Voice Notes (`1x`/`1.5x`/`2x`), Circular Video Notes (PTV), GPS Locations, `@mention` & `/quick-reply` autocomplete, and **SQLite FTS5** instant search (`Ctrl+F` in chat, `Ctrl+K` global).
+- **Engine RAM Optimizer & Native Desktop Integration**:
+  - Single-IPC `open_chat_snapshot` switching, `bg_sync_lock` anti-hang protection, `get_ram_stats` live RSS telemetry, `optimize_ram` (Linux `malloc_trim(0)`, SQLite `wal_checkpoint(TRUNCATE)` & `shrink_memory`, 120 MB disk cache LRU pruning), WebKitGTK 250 MB memory limits, and optional **Tray Auto-Hibernate**.
+  - System tray unread count tooltip, close-to-tray, desktop notifications, single-instance lock, App Lock PIN, and OS autostart toggle.
 
 ---
 

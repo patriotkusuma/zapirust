@@ -3,22 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
   <title>ZapiRust — Native Multi-Account WhatsApp Desktop Client</title>
-  <meta name="description" content="Lightweight native WhatsApp desktop client built with Rust, Tauri v2, SQLite FTS5, and whatsapp-rust. Zero Electron bloat." />
+  <meta name="description" content="Lightweight native WhatsApp desktop client built with Rust, Tauri v2, SQLite FTS5, and whatsapp-rust. 6 themes, inline upload progress, multi-language UI, and Engine RAM Optimizer." />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="stylesheet" href="style.css" />
+  <script type="module" src="script.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
   <div class="ambient-glow" aria-hidden="true"></div>
 
   <header class="navbar">
     <div class="container nav-inner">
       <a href="#" class="brand">
-        <img src="logo.svg" alt="ZapiRust" class="brand-logo" />
+        <img src="logo.svg" alt="ZapiRust" class="brand-logo" width="32" height="32" />
         <span class="brand-name">ZapiRust</span>
       </a>
-      <nav class="nav-links">
+      <nav class="nav-links" aria-label="Primary">
         <a href="#preview">Preview</a>
+        <a href="#themes">Themes</a>
         <a href="#features">Features</a>
         <a href="#download">Download</a>
         <a href="https://github.com/patriotkusuma/zapirust" target="_blank" rel="noopener">GitHub</a>
@@ -27,71 +31,215 @@
     </div>
   </header>
 
-  <main>
+  <main id="main-content" tabindex="-1">
     <section class="hero">
       <div class="container hero-inner">
         <a href="https://github.com/patriotkusuma/zapirust/releases" target="_blank" rel="noopener" class="hero-badge">
-          <span class="badge-dot"></span>
-          <span id="latest-version-badge">v0.1.1 • Native Rust + Tauri v2</span>
+          <span class="badge-dot" aria-hidden="true"></span>
+          <span id="latest-version-badge">v0.2.0 • Native Rust + Tauri v2</span>
         </a>
 
         <h1>WhatsApp Desktop,<br />Rebuilt Without Electron.</h1>
         <p class="hero-sub">
-          <strong>ZapiRust</strong> is a fast, lightweight, multi-account native WhatsApp client
+          <strong>ZapiRust</strong> is a fast, low-RAM multi-account native WhatsApp client
           built with <strong>Rust</strong>, <strong>Tauri v2</strong>, <strong>SQLite FTS5</strong>, and
           <a href="https://github.com/oxidezap/whatsapp-rust" target="_blank" rel="noopener">oxidezap/whatsapp-rust</a>.
         </p>
 
         <div class="hero-cta">
           <a id="hero-primary-dl" href="#download" class="btn btn-primary btn-lg">
-            Download for Desktop
+            Download v0.2.0 for Desktop
           </a>
           <a href="https://github.com/patriotkusuma/zapirust" target="_blank" rel="noopener" class="btn btn-secondary btn-lg">
             View Source on GitHub
           </a>
         </div>
 
-        <div class="hero-meta">
-          <span>MIT License</span>
-          <span>•</span>
-          <span>Linux (.deb, AppImage, rpm) &amp; Windows (.exe, .msi)</span>
-          <span>•</span>
-          <span>Zero Node.js Runtime</span>
-        </div>
+        <ul class="hero-meta">
+          <li>MIT License</li>
+          <li aria-hidden="true">•</li>
+          <li>Linux (.deb, AppImage, rpm) &amp; Windows (.exe, .msi)</li>
+          <li aria-hidden="true">•</li>
+          <li>Zero Electron / Node.js Runtime</li>
+        </ul>
 
-        <div id="preview" class="preview-frame">
-          <div class="window-chrome">
-            <div class="chrome-dots">
-              <span class="dot red"></span>
-              <span class="dot yellow"></span>
-              <span class="dot green"></span>
-            </div>
-            <div class="chrome-title">ZapiRust — Multi-Account Native Client</div>
-            <div class="chrome-spacer"></div>
+        <div id="preview" class="preview-showcase">
+          <div class="showcase-tabs" role="tablist" aria-label="ZapiRust Desktop Views">
+            <button type="button" role="tab" id="tab-chat" aria-selected="true" class="showcase-tab">
+              Chat &amp; Inline Uploads
+            </button>
+            <button type="button" role="tab" id="tab-status" aria-selected="false" class="showcase-tab">
+              GitHub Dark &amp; Status Peek
+            </button>
+            <button type="button" role="tab" id="tab-themes" aria-selected="false" class="showcase-tab">
+              6 Themes &amp; Customizer
+            </button>
           </div>
-          <img src="preview.png" alt="ZapiRust Desktop Client UI Preview" class="preview-img" />
+
+          <div class="preview-panels">
+            <div role="tabpanel" aria-labelledby="tab-chat" data-panel="chat" class="preview-panel">
+              <figure class="preview-frame">
+                <div class="window-chrome">
+                  <div class="chrome-dots" aria-hidden="true">
+                    <span class="dot red"></span>
+                    <span class="dot yellow"></span>
+                    <span class="dot green"></span>
+                  </div>
+                  <figcaption class="chrome-title">ZapiRust v0.2.0 — Streaming Inline Upload &amp; Live Progress</figcaption>
+                  <div class="chrome-spacer" aria-hidden="true"></div>
+                </div>
+                <img
+                  src="preview.png"
+                  alt="ZapiRust v0.2.0 Chat UI showing multi-account bar, vector folders, poll voting, and live inline attachment upload progress"
+                  class="preview-img"
+                  width="1280"
+                  height="840"
+                  fetchpriority="high"
+                  loading="eager"
+                />
+              </figure>
+            </div>
+
+            <div role="tabpanel" aria-labelledby="tab-status" data-panel="status" class="preview-panel" hidden="until-found">
+              <figure class="preview-frame">
+                <div class="window-chrome">
+                  <div class="chrome-dots" aria-hidden="true">
+                    <span class="dot red"></span>
+                    <span class="dot yellow"></span>
+                    <span class="dot green"></span>
+                  </div>
+                  <figcaption class="chrome-title">GitHub Dark Preset — Dedicated Status Updates &amp; Peek Thumbnails</figcaption>
+                  <div class="chrome-spacer" aria-hidden="true"></div>
+                </div>
+                <img
+                  src="preview-status.png"
+                  alt="ZapiRust Status Updates workspace in GitHub Dark theme with segmented rings and thumbnail peeks"
+                  class="preview-img"
+                  width="1280"
+                  height="840"
+                  decoding="async"
+                />
+              </figure>
+            </div>
+
+            <div role="tabpanel" aria-labelledby="tab-themes" data-panel="themes" class="preview-panel" hidden="until-found">
+              <figure class="preview-frame">
+                <div class="window-chrome">
+                  <div class="chrome-dots" aria-hidden="true">
+                    <span class="dot red"></span>
+                    <span class="dot yellow"></span>
+                    <span class="dot green"></span>
+                  </div>
+                  <figcaption class="chrome-title">Appearance &amp; Localization — 6 Built-In Themes, Custom Color Picker &amp; 5 Languages</figcaption>
+                  <div class="chrome-spacer" aria-hidden="true"></div>
+                </div>
+                <img
+                  src="preview-themes.png"
+                  alt="ZapiRust Settings dialog showing 6 themes, Custom Theme color pickers, and multi-language switcher"
+                  class="preview-img"
+                  width="1280"
+                  height="840"
+                  decoding="async"
+                />
+              </figure>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
     <section class="highlights">
-      <div class="container">
+      <div class="container bento-wrap">
         <div class="bento-grid">
-          <div class="bento-card">
+          <article class="bento-card">
             <div class="bento-kicker">Architecture</div>
             <h3>Zero Electron Bloat</h3>
-            <p>Compiled directly to a native Rust binary using Tauri v2 (WebKitGTK on Linux, WebView2 on Windows) with <code>whatsapp-rust</code> statically linked inside.</p>
-          </div>
-          <div class="bento-card">
+            <p>Compiled straight to a native Rust binary using Tauri v2 (WebKitGTK on Linux, WebView2 on Windows) with <code>whatsapp-rust</code> linked statically inside.</p>
+          </article>
+          <article class="bento-card">
+            <div class="bento-kicker">Memory Optimizer</div>
+            <h3>Built to Stay Lean</h3>
+            <p>WebKitGTK memory pressure limits, Linux <code>malloc_trim(0)</code>, SQLite <code>shrink_memory</code>, 120 MB cache auto-pruning, and optional Tray Auto-Hibernate.</p>
+          </article>
+          <article class="bento-card">
             <div class="bento-kicker">Multi-Session</div>
             <h3>Isolated Multi-Account</h3>
-            <p>Run Work and Personal WhatsApp accounts side-by-side with isolated SQLite stores, separate session keys, unread badges, and instant <code>Ctrl+1..9</code> switching.</p>
+            <p>Run Work and Personal WhatsApp accounts side-by-side with isolated WAL-mode SQLite FTS5 stores, unread badges, and instant <code>Ctrl+1..9</code> switching.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="themes" class="themes-section">
+      <div class="container">
+        <div class="section-head">
+          <h2>6 Original Themes, Custom Colors &amp; 5 Languages</h2>
+          <p>Switch looks cleanly at runtime without OS dark/light lock-in, or import/export your own JSON palette.</p>
+        </div>
+
+        <div class="palette-grid">
+          <div class="palette-card">
+            <div class="palette-dots" aria-hidden="true">
+              <span style="background:#080c10"></span>
+              <span style="background:#00e699"></span>
+              <span style="background:#074a3c"></span>
+            </div>
+            <strong>Zapi Obsidian</strong>
+            <span>Signature emerald &amp; obsidian</span>
           </div>
-          <div class="bento-card">
-            <div class="bento-kicker">Performance</div>
-            <h3>SQLite WAL + FTS5</h3>
-            <p>Every conversation and message is persisted locally in WAL-mode SQLite with FTS5 full-text search, date grouping, and LID-to-PN canonicalization.</p>
+          <div class="palette-card">
+            <div class="palette-dots" aria-hidden="true">
+              <span style="background:#120e0d"></span>
+              <span style="background:#ea6a38"></span>
+              <span style="background:#4a2515"></span>
+            </div>
+            <strong>Rustacean Forge</strong>
+            <span>Warm Ferris copper &amp; dark espresso</span>
           </div>
+          <div class="palette-card">
+            <div class="palette-dots" aria-hidden="true">
+              <span style="background:#080e1a"></span>
+              <span style="background:#38bdf8"></span>
+              <span style="background:#0f3c5c"></span>
+            </div>
+            <strong>Electric Cyber</strong>
+            <span>High-clarity cobalt &amp; cyan</span>
+          </div>
+          <div class="palette-card">
+            <div class="palette-dots" aria-hidden="true">
+              <span style="background:#0f0b18"></span>
+              <span style="background:#c084fc"></span>
+              <span style="background:#3d1f66"></span>
+            </div>
+            <strong>Amethyst Dusk</strong>
+            <span>Midnight violet workspace</span>
+          </div>
+          <div class="palette-card">
+            <div class="palette-dots" aria-hidden="true">
+              <span style="background:#0d1117"></span>
+              <span style="background:#2f81f7"></span>
+              <span style="background:#0c2d6b"></span>
+            </div>
+            <strong>GitHub Dark</strong>
+            <span>Developer-favorite Primer palette</span>
+          </div>
+          <div class="palette-card">
+            <div class="palette-dots" aria-hidden="true">
+              <span style="background:#f2f6f8"></span>
+              <span style="background:#009970"></span>
+              <span style="background:#cbf7e4"></span>
+            </div>
+            <strong>Zapi Daylight + Custom</strong>
+            <span>Crisp light mode or full DIY picker</span>
+          </div>
+        </div>
+
+        <div class="lang-strip" aria-label="Supported interface languages">
+          <span class="lang-chip">English (en)</span>
+          <span class="lang-chip">Bahasa Indonesia (id)</span>
+          <span class="lang-chip">Basa Jawa (jv)</span>
+          <span class="lang-chip">Bahasa Melayu (ms)</span>
+          <span class="lang-chip">Japanese / 日本語 (ja)</span>
         </div>
       </div>
     </section>
@@ -99,35 +247,35 @@
     <section id="features" class="features">
       <div class="container">
         <div class="section-head">
-          <h2>Everything You Expect, Native &amp; Fast</h2>
-          <p>Designed for daily desktop messaging without eating gigabytes of RAM.</p>
+          <h2>Everything You Expect, Native &amp; Responsive</h2>
+          <p>Designed for fast everyday desktop messaging without single-thread freezes.</p>
         </div>
 
         <div class="feature-grid">
-          <div class="feature-item">
-            <h4>Drag &amp; Drop + Pre-Send Preview</h4>
-            <p>Drop files from your file manager, paste screenshots with <code>Ctrl+V</code>, or attach multiple files with live photo, video, audio, and document previews plus captions.</p>
-          </div>
-          <div class="feature-item">
-            <h4>WhatsApp-Style Status Viewer</h4>
-            <p>Statuses are synced from your phone on link, grouped per contact with segmented green rings, and opened in a fullscreen viewer with progress bars and media playback.</p>
-          </div>
-          <div class="feature-item">
-            <h4>Live OpenGraph Link Previews</h4>
-            <p>Automatic link preview cards both while typing in the composer and inside chat bubbles, backed by a cached Rust metadata fetcher.</p>
-          </div>
-          <div class="feature-item">
-            <h4>Full Messaging Toolkit</h4>
-            <p>WhatsApp formatting, clickable quoted replies that jump to the original message, message editing, delete for everyone, emoji reactions, voice notes, polls, and locations.</p>
-          </div>
-          <div class="feature-item">
-            <h4>Organized Inbox &amp; Real Archive Sync</h4>
-            <p>Dedicated tabs for Chats, Archived, Status, Channels, and Calls with real two-way archive sync, chat pinning, muting, and date separator pills.</p>
-          </div>
-          <div class="feature-item">
-            <h4>Dark / Light Themes &amp; Shortcuts</h4>
-            <p>Switch themes anytime, lock the app with a PIN, minimize to system tray with unread count tooltip, and navigate with <code>Ctrl+K</code>, <code>Ctrl+N</code>, and <code>Alt+↑/↓</code>.</p>
-          </div>
+          <article class="feature-item">
+            <h4>WhatsApp-Style Inline Upload Progress</h4>
+            <p>Hit Send and return to chat immediately. Streams files through <code>encrypt_media_streaming</code> and <code>upload_stream</code> with live in-bubble progress bars and Retry/Remove.</p>
+          </article>
+          <article class="feature-item">
+            <h4>Status Workspace &amp; Peek Thumbnails</h4>
+            <p>Dedicated Status grid with instant embedded <code>jpeg_thumbnail</code> previews, colored text status swatches, segmented rings, direct replies, and isolated multi-account sync.</p>
+          </article>
+          <article class="feature-item">
+            <h4>Engine RAM Optimizer &amp; Hibernate</h4>
+            <p>Real Linux RSS telemetry, manual or 5-minute periodic SQLite + heap trims, LRU media cache eviction, and automatic DOM/cache hibernation when tucked into the system tray.</p>
+          </article>
+          <article class="feature-item">
+            <h4>Business Hub &amp; Storefronts</h4>
+            <p>Browse product Catalogs &amp; Collections, edit Business Profile details, inspect Orders, manage Labels &amp; Quick Replies (<code>/</code>), and send interactive product cards.</p>
+          </article>
+          <article class="feature-item">
+            <h4>Full Two-Way App State Sync</h4>
+            <p>Real sync for Archive, Pin, Mute, Star, Locked PIN chats, Favorites, Calls, Presence, Poll voting, View Once media, Communities, Channels, and Phone Stickers.</p>
+          </article>
+          <article class="feature-item">
+            <h4>Anti-Hang Snapshot Engine</h4>
+            <p>Single-IPC <code>open_chat_snapshot</code> loading, <code>DocumentFragment</code> rendering, <code>HistorySync</code> single-flight lock, and clean media decoder teardown on chat switch.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -136,13 +284,13 @@
       <div class="container">
         <div class="section-head">
           <h2>Download ZapiRust</h2>
-          <p id="release-subtitle">Everything is self-contained — no Rust, Cargo, or Node.js required for end users.</p>
+          <p id="release-subtitle">Self-contained desktop installers — no Rust, Cargo, or Node.js required for end users.</p>
         </div>
 
         <div class="dl-grid">
           <div class="dl-card">
             <div class="dl-os">Windows (x64)</div>
-            <p class="dl-note">Uses built-in Microsoft Edge WebView2 Runtime.</p>
+            <p class="dl-note">Powered by native Microsoft Edge WebView2 Runtime.</p>
             <div class="dl-links" id="dl-windows">
               <a href="https://github.com/patriotkusuma/zapirust/releases/latest" target="_blank" rel="noopener" class="dl-btn">Installer (.exe)</a>
               <a href="https://github.com/patriotkusuma/zapirust/releases/latest" target="_blank" rel="noopener" class="dl-btn">MSI Package (.msi)</a>
@@ -151,7 +299,7 @@
 
           <div class="dl-card">
             <div class="dl-os">Linux (x86_64)</div>
-            <p class="dl-note">Supports Debian/Ubuntu, Fedora/RHEL, and universal AppImage.</p>
+            <p class="dl-note">Debian/Ubuntu (.deb), Fedora/RHEL (.rpm), and universal AppImage.</p>
             <div class="dl-links" id="dl-linux">
               <a href="https://github.com/patriotkusuma/zapirust/releases/latest" target="_blank" rel="noopener" class="dl-btn">Debian / Ubuntu (.deb)</a>
               <a href="https://github.com/patriotkusuma/zapirust/releases/latest" target="_blank" rel="noopener" class="dl-btn">AppImage</a>
@@ -162,7 +310,7 @@
 
         <div class="source-box">
           <div class="source-label">Or build from source with Cargo:</div>
-          <pre><code>git clone https://github.com/patriotkusuma/zapirust.git &amp;&amp; cd zapirust &amp;&amp; cargo run</code></pre>
+          <pre><code>git clone https://github.com/patriotkusuma/zapirust.git &amp;&amp; cd zapirust &amp;&amp; cargo build --release</code></pre>
         </div>
       </div>
     </section>
@@ -176,12 +324,11 @@
       </div>
       <div class="footer-right">
         <a href="https://github.com/patriotkusuma/zapirust" target="_blank" rel="noopener">Repository</a>
+        <a href="https://github.com/patriotkusuma/zapirust/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
         <a href="https://github.com/patriotkusuma/zapirust/releases" target="_blank" rel="noopener">Releases</a>
         <a href="https://github.com/patriotkusuma/zapirust/issues" target="_blank" rel="noopener">Issues</a>
       </div>
     </div>
   </footer>
-
-  <script src="script.js"></script>
 </body>
 </html>
