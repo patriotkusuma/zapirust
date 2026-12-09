@@ -137,11 +137,13 @@ impl AccountManager {
         Ok(())
     }
 
-    pub async fn set_account_avatar(&self, account_id: &str, avatar_url: &str) {
+    pub async fn set_account_avatar(&self, account_id: &str, avatar_url: Option<&str>) {
         {
             let mut accounts = self.accounts.write().await;
             if let Some(acc) = accounts.iter_mut().find(|a| a.id == account_id) {
-                acc.avatar_url = Some(avatar_url.to_string());
+                acc.avatar_url = avatar_url
+                    .filter(|s| !s.trim().is_empty())
+                    .map(str::to_string);
             }
         }
         let _ = self.save_manifest().await;

@@ -285,6 +285,7 @@ html, body, #app {
 .account-option.active { background: var(--bg-elevated); }
 
 .acc-avatar {
+  position: relative;
   width: 24px;
   height: 24px;
   border-radius: 50%;
@@ -299,10 +300,19 @@ html, body, #app {
   overflow: hidden;
 }
 .acc-avatar img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  border-radius: inherit;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+.acc-avatar img.loaded {
+  opacity: 1;
 }
 .acc-dot {
   width: 7px;
@@ -514,6 +524,7 @@ html, body, #app {
 .chat-item.active { background: var(--bg-elevated); }
 
 .avatar {
+  position: relative;
   width: 42px;
   height: 42px;
   border-radius: 50%;
@@ -528,11 +539,26 @@ html, body, #app {
   overflow: hidden;
   border: 1px solid var(--border);
 }
+.avatar-fallback {
+  position: relative;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+}
 .avatar-img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  border-radius: inherit;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+.avatar-img.loaded {
+  opacity: 1;
 }
 
 .chat-info {

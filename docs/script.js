@@ -68,8 +68,8 @@ const ua = (navigator.userAgent || "").toLowerCase();
 const isWin = ua.includes("windows");
 const isLinux = ua.includes("linux") && !ua.includes("android");
 
-if (isWin && heroBtn) heroBtn.textContent = "Download v0.2.0 for Windows";
-else if (isLinux && heroBtn) heroBtn.textContent = "Download v0.2.0 for Linux";
+if (isWin && heroBtn) heroBtn.textContent = "Download v0.2.1 for Windows";
+else if (isLinux && heroBtn) heroBtn.textContent = "Download v0.2.1 for Linux";
 
 async function hydrateLatestRelease() {
   try {
@@ -78,7 +78,7 @@ async function hydrateLatestRelease() {
     });
     if (!resp.ok) return;
     const rel = await resp.json();
-    const tag = rel.tag_name || "v0.2.0";
+    const tag = rel.tag_name || "v0.2.1";
     const assets = Array.isArray(rel.assets) ? rel.assets : [];
 
     if (badgeEl) badgeEl.textContent = `${tag} • Native Rust + Tauri v2`;

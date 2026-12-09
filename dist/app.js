@@ -664,7 +664,7 @@ const I18N = {
     "settings.system.hibernate": "Auto-Hibernate in Tray",
     "settings.system.hibernateSub": "Release loaded chat DOM, media, and SQLite memory when hidden to system tray",
     "ram.optimized": "RAM optimized",
-    "ram.unavailable": "Live RSS stats supported on Linux",
+    "ram.unavailable": "Live RAM stats unavailable on this OS",
     "upload.queued": "Queued...",
     "upload.preparing": "Preparing...",
     "upload.encrypting": "Encrypting",
@@ -811,7 +811,7 @@ const I18N = {
     "settings.system.hibernate": "Auto-Hibernasi di Tray",
     "settings.system.hibernateSub": "Lepas DOM chat aktif, media, dan memori SQLite saat disembunyikan ke system tray",
     "ram.optimized": "RAM berhasil dioptimalkan",
-    "ram.unavailable": "Statistik RSS live tersedia di Linux",
+    "ram.unavailable": "Statistik RAM live tidak tersedia di OS ini",
     "upload.queued": "Dalam antrean...",
     "upload.preparing": "Menyiapkan...",
     "upload.encrypting": "Mengenkripsi",
@@ -958,7 +958,7 @@ const I18N = {
     "settings.system.hibernate": "Auto-Hibernasi ing Tray",
     "settings.system.hibernateSub": "Copot DOM chat aktif, media, lan memori SQLite pas didhelikake menyang system tray",
     "ram.optimized": "RAM kasil dioptimalke",
-    "ram.unavailable": "Statistik RSS live ana ing Linux",
+    "ram.unavailable": "Statistik RAM live ora kasedhiya ing OS iki",
     "upload.queued": "Ngantri...",
     "upload.preparing": "Nyiapake...",
     "upload.encrypting": "Ngenkripsi",
@@ -1105,7 +1105,7 @@ const I18N = {
     "settings.system.hibernate": "Auto-Hibernasi dalam Tray",
     "settings.system.hibernateSub": "Lepaskan DOM sembang, media, dan memori SQLite apabila disembunyikan ke dulang sistem",
     "ram.optimized": "RAM berjaya dioptimumkan",
-    "ram.unavailable": "Statistik RSS masa nyata disokong di Linux",
+    "ram.unavailable": "Statistik RAM masa nyata tidak tersedia pada OS ini",
     "upload.queued": "Dalam giliran...",
     "upload.preparing": "Menyediakan...",
     "upload.encrypting": "Menyulitkan",
@@ -1252,7 +1252,7 @@ const I18N = {
     "settings.system.hibernate": "トレイ格納時に自動休止",
     "settings.system.hibernateSub": "システムトレイ格納時にチャットDOM・メディア・SQLiteキャッシュを解放",
     "ram.optimized": "RAMを最適化しました",
-    "ram.unavailable": "リアルタイムRSS計測はLinuxで対応しています",
+    "ram.unavailable": "このOSではリアルタイムRAM計測を利用できません",
     "upload.queued": "待機中...",
     "upload.preparing": "準備中...",
     "upload.encrypting": "暗号化中",
@@ -1318,18 +1318,106 @@ function initials(name) {
   return s ? s[0].toUpperCase() : "?";
 }
 
-function renderAvatar(container, name, avatarUrl) {
+const brokenAvatarUrls = new Set();
+const loadedAvatarUrls = new Set();
+const avatarRefreshAttempted = new Set();
+
+function resolveChatAvatarUrl(jid, fallback = null) {
+  if (fallback && !brokenAvatarUrls.has(fallback)) return fallback;
+  if (!jid || jid === "me") {
+    const active = (state.accounts || []).find((a) => a.is_active) || state.accounts?.[0];
+    const url = active && active.avatar_url;
+    return url && !brokenAvatarUrls.has(url) ? url : null;
+  }
+  const chat = (state.chats || []).find((c) => c.jid === jid);
+  const url = chat && chat.avatar_url;
+  return url && !brokenAvatarUrls.has(url) ? url : null;
+}
+
+function applyRefreshedAvatarUrl(jid, newUrl) {
+  const clean = (newUrl || "").trim();
+  if (state.chats) {
+    for (const c of state.chats) {
+      if (c.jid === jid) c.avatar_url = clean || null;
+    }
+  }
+  if (state.activeChat && state.activeChat.jid === jid) {
+    state.activeChat.avatar_url = clean || null;
+  }
+  if (state.activeJid === jid && el.activeAvatar) {
+    renderAvatar(el.activeAvatar, state.activeChat ? state.activeChat.name : jid, clean || null, jid);
+  }
+  if (el.chatList && clean) {
+    const row = el.chatList.querySelector(`[data-chat-jid="${CSS.escape(jid)}"] .avatar`);
+    if (row) {
+      const chat = state.chats.find((c) => c.jid === jid);
+      renderAvatar(row, chat ? chat.name : jid, clean, jid);
+    }
+  }
+}
+
+async function triggerAvatarRefresh(jid, failedUrl) {
+  if (!jid || !state.activeAccountId) return;
+  const key = `${state.activeAccountId}:${jid}`;
+  if (avatarRefreshAttempted.has(key)) return;
+  avatarRefreshAttempted.add(key);
+  try {
+    const fresh = await invoke("refresh_avatar", { accountId: state.activeAccountId, jid });
+    if (fresh && fresh !== failedUrl && !brokenAvatarUrls.has(fresh)) {
+      applyRefreshedAvatarUrl(jid, fresh);
+    }
+  } catch {}
+}
+
+function renderAvatar(container, name, avatarUrl, jid = null) {
+  if (!container) return;
+  const cleanUrl = (avatarUrl || "").trim();
+  const isUsable = Boolean(cleanUrl) && !brokenAvatarUrls.has(cleanUrl);
+  const existingImg = container.querySelector("img.avatar-img");
+  const fbText = initials(name);
+
+  if (container.dataset && container.dataset.avatarUrl === cleanUrl) {
+    const fb = container.querySelector(".avatar-fallback");
+    if (fb && fb.textContent !== fbText) fb.textContent = fbText;
+    if (!isUsable && existingImg) existingImg.remove();
+    if (!isUsable && !fb) container.textContent = fbText;
+    if (isUsable && existingImg) return;
+  }
+
   container.innerHTML = "";
-  if (avatarUrl) {
+  if (container.dataset) container.dataset.avatarUrl = cleanUrl;
+
+  const fb = document.createElement("span");
+  fb.className = "avatar-fallback";
+  fb.textContent = fbText;
+  container.append(fb);
+
+  if (cleanUrl && brokenAvatarUrls.has(cleanUrl)) {
+    if (jid) triggerAvatarRefresh(jid, cleanUrl);
+    return;
+  }
+
+  if (isUsable) {
     const img = document.createElement("img");
-    img.className = "avatar-img";
-    img.src = avatarUrl;
+    img.className = "avatar-img" + (loadedAvatarUrls.has(cleanUrl) ? " loaded" : "");
+    img.alt = "";
+    img.decoding = "async";
+    img.src = cleanUrl;
+    if (img.complete && img.naturalWidth > 0) {
+      loadedAvatarUrls.add(cleanUrl);
+      img.classList.add("loaded");
+    }
+    img.onload = () => {
+      loadedAvatarUrls.add(cleanUrl);
+      img.classList.add("loaded");
+    };
     img.onerror = () => {
-      container.textContent = initials(name);
+      brokenAvatarUrls.add(cleanUrl);
+      loadedAvatarUrls.delete(cleanUrl);
+      if (img.parentElement === container) img.remove();
+      if (jid) triggerAvatarRefresh(jid, cleanUrl);
     };
     container.append(img);
-  } else {
-    container.textContent = initials(name);
   }
 }
 
@@ -1549,23 +1637,16 @@ const SVG = {
   image: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`,
 };
 
-function makeAccAvatar(acc) {
-  const av = document.createElement("span");
-  av.className = "acc-avatar";
-  if (acc.avatar_url) {
-    const img = document.createElement("img");
-    img.src = acc.avatar_url;
-    img.onerror = () => {
-      av.textContent = initials(acc.label);
-    };
-    av.append(img);
-  } else {
-    av.textContent = initials(acc.label);
-  }
+function makeAccAvatar(acc, reused = null) {
+  const av = reused || document.createElement("span");
+  if (!reused) av.className = "acc-avatar";
+  av.dataset.accId = acc.id;
+  renderAvatar(av, acc.label, acc.avatar_url, null);
   return av;
 }
 
 function renderAccountBar() {
+  const prevTrigAv = el.accountBar.querySelector(".account-trigger .acc-avatar");
   el.accountBar.innerHTML = "";
   const active = state.accounts.find((a) => a.is_active) || state.accounts[0];
 
@@ -1576,7 +1657,8 @@ function renderAccountBar() {
   trigger.type = "button";
   trigger.className = "account-trigger";
   if (active) {
-    trigger.append(makeAccAvatar(active));
+    const canReuse = prevTrigAv && prevTrigAv.dataset.accId === active.id;
+    trigger.append(makeAccAvatar(active, canReuse ? prevTrigAv : null));
     const dot = document.createElement("span");
     dot.className = "acc-dot " + active.status;
     trigger.append(dot);
@@ -1925,7 +2007,7 @@ async function renderStatusViewerItem() {
   const st = group.items[svState.itemIdx];
   if (!st) return closeStatusViewer();
 
-  renderAvatar(el.svAvatar, group.senderName, null);
+  renderAvatar(el.svAvatar, group.senderName, resolveChatAvatarUrl(group.isSelf ? "me" : group.senderJid), group.isSelf ? null : group.senderJid);
   el.svName.textContent = group.senderName;
   el.svTime.textContent = formatStatusTime(st.ts);
   el.svCounter.textContent = `${svState.itemIdx + 1} / ${group.items.length}`;
@@ -2202,6 +2284,12 @@ function buildStatusPeekThumb(st, compact = false) {
 }
 
 function renderStatusList() {
+  const prevAvatars = new Map();
+  for (const prevItem of el.chatList.querySelectorAll(".chat-item[data-chat-jid]")) {
+    const jidKey = prevItem.dataset.chatJid;
+    const prevAv = prevItem.querySelector(".avatar");
+    if (jidKey && prevAv) prevAvatars.set(jidKey, prevAv);
+  }
   el.chatList.innerHTML = "";
   const { myItems, myGroups, contactGroups } = splitStatusGroups(state.statusUpdates);
 
@@ -2211,7 +2299,7 @@ function renderStatusList() {
   myWrap.className = "status-avatar-wrap";
   const myAv = document.createElement("div");
   myAv.className = "avatar";
-  renderAvatar(myAv, "My Status", null);
+  renderAvatar(myAv, "My Status", resolveChatAvatarUrl("me"), null);
   myWrap.append(createSegmentedRingSvg(Math.max(1, myItems.length)), myAv);
   const myInfo = document.createElement("div");
   myInfo.className = "chat-info";
@@ -2261,7 +2349,7 @@ function renderStatusList() {
     wrap.className = "status-avatar-wrap";
     const avatar = document.createElement("div");
     avatar.className = "avatar";
-    renderAvatar(avatar, g.senderName, null);
+    renderAvatar(avatar, g.senderName, resolveChatAvatarUrl(g.senderJid), g.senderJid);
     wrap.append(createSegmentedRingSvg(g.items.length), avatar);
 
     const info = document.createElement("div");
@@ -2317,7 +2405,7 @@ function renderStatusMainPane() {
       wrap.className = "status-avatar-wrap";
       const av = document.createElement("div");
       av.className = "avatar";
-      renderAvatar(av, "Me", null);
+      renderAvatar(av, "Me", resolveChatAvatarUrl("me"), null);
       wrap.append(createSegmentedRingSvg(1), av);
       const info = document.createElement("div");
       info.className = "chat-info";
@@ -2371,7 +2459,7 @@ function renderStatusMainPane() {
       wrap.className = "status-avatar-wrap";
       const av = document.createElement("div");
       av.className = "avatar";
-      renderAvatar(av, g.senderName, null);
+      renderAvatar(av, g.senderName, resolveChatAvatarUrl(g.senderJid), g.senderJid);
       wrap.append(createSegmentedRingSvg(g.items.length), av);
       const info = document.createElement("div");
       info.className = "chat-info";
@@ -2397,6 +2485,12 @@ if (el.statusMainPostBtn) {
 }
 
 function renderCallLogs() {
+  const prevAvatars = new Map();
+  for (const prevItem of el.chatList.querySelectorAll(".chat-item[data-chat-jid]")) {
+    const jidKey = prevItem.dataset.chatJid;
+    const prevAv = prevItem.querySelector(".avatar");
+    if (jidKey && prevAv) prevAvatars.set(jidKey, prevAv);
+  }
   el.chatList.innerHTML = "";
   if (state.callLogs.length === 0) {
     const empty = document.createElement("div");
@@ -2414,7 +2508,7 @@ function renderCallLogs() {
 
     const avatar = document.createElement("div");
     avatar.className = "avatar";
-    renderAvatar(avatar, c.peer_name, c.avatar_url);
+    renderAvatar(avatar, c.peer_name, c.avatar_url, c.peer_jid);
 
     const info = document.createElement("div");
     info.className = "chat-info";
@@ -2465,6 +2559,12 @@ function updateChatHeaderFlags() {
 }
 
 function renderChatList() {
+  const prevAvatars = new Map();
+  for (const prevItem of el.chatList.querySelectorAll(".chat-item[data-chat-jid]")) {
+    const jidKey = prevItem.dataset.chatJid;
+    const prevAv = prevItem.querySelector(".avatar");
+    if (jidKey && prevAv) prevAvatars.set(jidKey, prevAv);
+  }
   el.chatList.innerHTML = "";
 
   if (state.activeTab === "archived" || state.activeTab === "locked") {
@@ -2566,9 +2666,10 @@ function renderChatList() {
     item.dataset.chatJid = chat.jid;
     item.onclick = () => selectChat(chat.jid, chat.name, chat.avatar_url, chat);
 
-    const avatar = document.createElement("div");
-    avatar.className = "avatar";
-    renderAvatar(avatar, chat.name, chat.avatar_url);
+    const reusedAv = prevAvatars.get(chat.jid);
+    const avatar = reusedAv || document.createElement("div");
+    if (!reusedAv) avatar.className = "avatar";
+    renderAvatar(avatar, chat.name, chat.avatar_url, chat.jid);
 
     const info = document.createElement("div");
     info.className = "chat-info";
@@ -2839,7 +2940,7 @@ async function selectChat(jid, name, avatarUrl = null, chatObj = null) {
   const chMeta = isCh ? state.newsletters.find((n) => n.jid === jid) : null;
   const canPostChannel = Boolean(chMeta && (chMeta.role === "owner" || chMeta.role === "admin"));
   el.composer.classList.toggle("hidden", jid === "status@broadcast" || (isCh && !canPostChannel));
-  renderAvatar(el.activeAvatar, name, avatarUrl);
+  renderAvatar(el.activeAvatar, name, avatarUrl, jid);
   el.activeName.textContent = name || jid;
   const cachedPresence = state.presenceMap[jid];
   if (cachedPresence) {
@@ -5841,6 +5942,7 @@ if (el.setAvatarInput) {
         accountId: state.activeAccountId,
         dataBase64: jpegUrl.slice(jpegUrl.indexOf(",") + 1),
       });
+      await refreshAccounts();
       showToast("Profile photo updated!", "info");
     } catch (err) {
       showToast("Profile photo failed: " + err, "error");
@@ -5851,6 +5953,7 @@ if (el.setAvatarRemove) {
   el.setAvatarRemove.addEventListener("click", async () => {
     try {
       await invoke("remove_profile_picture", { accountId: state.activeAccountId });
+      await refreshAccounts();
       showToast("Profile photo removed", "info");
     } catch (err) {
       showToast("Remove failed: " + err, "error");
@@ -5911,7 +6014,7 @@ function renderForwardList() {
     };
     const av = document.createElement("div");
     av.className = "avatar";
-    renderAvatar(av, c.name, c.avatar_url);
+    renderAvatar(av, c.name, c.avatar_url, c.jid);
     const info = document.createElement("div");
     info.className = "chat-info";
     const nm = document.createElement("div");
@@ -6940,7 +7043,7 @@ async function refreshContactsModal() {
     };
     const av = document.createElement("div");
     av.className = "avatar";
-    renderAvatar(av, c.name, c.avatar_url);
+    renderAvatar(av, c.name, c.avatar_url, c.jid);
 
     const info = document.createElement("div");
     info.className = "chat-info";

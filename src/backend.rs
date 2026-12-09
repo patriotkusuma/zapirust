@@ -335,6 +335,7 @@ pub struct WaState {
     qr_svg: RwLock<Option<String>>,
     task_handle: std::sync::Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
     bg_sync_lock: Arc<tokio::sync::Mutex<()>>,
+    avatar_cooldown: std::sync::Mutex<HashMap<String, u64>>,
 }
 
 enum UploadPayload {
@@ -495,6 +496,7 @@ impl WaState {
             qr_svg: RwLock::new(None),
             task_handle: std::sync::Mutex::new(None),
             bg_sync_lock: Arc::new(tokio::sync::Mutex::new(())),
+            avatar_cooldown: std::sync::Mutex::new(HashMap::new()),
         })
     }
 
@@ -1841,14 +1843,15 @@ impl WaState {
         Ok(updated_json)
     }
 
-    pub async fn set_profile_picture(&self, bytes: Vec<u8>) -> anyhow::Result<()> {
+    pub async fn set_profile_picture(&self, bytes: Vec<u8>) -> anyhow::Result<Option<String>> {
         let client = self.connected_client().await?;
         client
             .profile()
             .set_profile_picture(bytes)
             .await
             .map_err(|e| anyhow::anyhow!("failed to set profile picture: {e}"))?;
-        Ok(())
+        let url = self.refresh_own_avatar().await.unwrap_or(None);
+        Ok(url)
     }
 
     pub async fn remove_profile_picture(&self) -> anyhow::Result<()> {
@@ -1859,6 +1862,67 @@ impl WaState {
             .await
             .map_err(|e| anyhow::anyhow!("failed to remove profile picture: {e}"))?;
         Ok(())
+    }
+
+    pub async fn refresh_own_avatar(&self) -> anyhow::Result<Option<String>> {
+        let client = self.connected_client().await?;
+        let Some(my_jid) = client.pn() else {
+            return Ok(None);
+        };
+        let base_jid = my_jid.to_non_ad();
+        let req = ProfilePictureRequest::new(
+            ProfilePictureTarget::Contact(&base_jid),
+            ProfilePictureType::Preview,
+        );
+        if let Ok(outcome) = client.pictures().lookup(req).await {
+            if let Some(pic) = outcome.into_found() {
+                let _ = self.db.set_avatar_url(&base_jid.to_string(), &pic.url);
+                return Ok(Some(pic.url));
+            }
+        }
+        Ok(None)
+    }
+
+    pub async fn refresh_avatar(&self, jid_str: &str) -> anyhow::Result<Option<String>> {
+        let client = self.connected_client().await?;
+        let raw_jid: Jid = jid_str
+            .parse()
+            .map_err(|e| anyhow::anyhow!("invalid JID '{jid_str}': {e}"))?;
+        let target_jid = canonical_jid(&client, &raw_jid).await;
+        let now = unix_now_secs() as u64;
+        {
+            let mut cd = self.avatar_cooldown.lock().expect("avatar cooldown");
+            if let Some(&last) = cd.get(&target_jid) {
+                if now.saturating_sub(last) < 180 {
+                    return Ok(None);
+                }
+            }
+            if cd.len() > 256 {
+                cd.clear();
+            }
+            cd.insert(target_jid.clone(), now);
+        }
+        let parsed: Jid = target_jid
+            .parse()
+            .map_err(|e| anyhow::anyhow!("invalid JID '{target_jid}': {e}"))?;
+        let target = if parsed.is_group() {
+            ProfilePictureTarget::Group(&parsed)
+        } else {
+            ProfilePictureTarget::Contact(&parsed)
+        };
+        let req = ProfilePictureRequest::new(target, ProfilePictureType::Preview);
+        match client.pictures().lookup(req).await {
+            Ok(outcome) => {
+                if let Some(pic) = outcome.into_found() {
+                    let _ = self.db.set_avatar_url(&target_jid, &pic.url);
+                    Ok(Some(pic.url))
+                } else {
+                    let _ = self.db.set_avatar_url(&target_jid, "");
+                    Ok(None)
+                }
+            }
+            Err(e) => Err(anyhow::anyhow!("avatar lookup failed: {e}")),
+        }
     }
 
     async fn status_audience(&self, client: &Client) -> Vec<Jid> {
@@ -3403,7 +3467,7 @@ impl WaState {
                                 if let Ok(outcome) = client.pictures().lookup(req).await {
                                     if let Some(pic) = outcome.into_found() {
                                         if let Some(mgr) = app_bg.try_state::<Arc<AccountManager>>() {
-                                            mgr.set_account_avatar(&acc_bg, &pic.url).await;
+                                            mgr.set_account_avatar(&acc_bg, Some(&pic.url)).await;
                                             let _ = app_bg.emit(
                                                 "wa:sync",
                                                 AccountSyncEvent {
@@ -5419,7 +5483,7 @@ async fn sync_metadata_in_background(
         }
     }
 
-    if let Ok(need_avatars) = db.list_chats_needing_avatars(25) {
+    if let Ok(need_avatars) = db.list_chats_needing_avatars(50) {
         for jid_str in need_avatars {
             let Ok(jid) = jid_str.parse::<Jid>() else {
                 continue;

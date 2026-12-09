@@ -516,6 +516,68 @@ struct RamOptimizeReport {
     cleared_previews: usize,
 }
 
+#[cfg(target_os = "windows")]
+mod win_mem {
+    use core::ffi::c_void;
+
+    #[repr(C)]
+    #[allow(non_snake_case)]
+    pub struct PROCESS_MEMORY_COUNTERS {
+        pub cb: u32,
+        pub PageFaultCount: u32,
+        pub PeakWorkingSetSize: usize,
+        pub WorkingSetSize: usize,
+        pub QuotaPeakPagedPoolUsage: usize,
+        pub QuotaPagedPoolUsage: usize,
+        pub QuotaPeakNonPagedPoolUsage: usize,
+        pub QuotaNonPagedPoolUsage: usize,
+        pub PagefileUsage: usize,
+        pub PeakPagefileUsage: usize,
+    }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentProcess() -> *mut c_void;
+        fn K32GetProcessMemoryInfo(
+            process: *mut c_void,
+            ppsmem_counters: *mut PROCESS_MEMORY_COUNTERS,
+            cb: u32,
+        ) -> i32;
+        fn K32EmptyWorkingSet(process: *mut c_void) -> i32;
+        fn SetProcessWorkingSetSizeEx(
+            process: *mut c_void,
+            dwMinimumWorkingSetSize: usize,
+            dwMaximumWorkingSetSize: usize,
+            Flags: u32,
+        ) -> i32;
+    }
+
+    pub fn read_ram() -> (u64, u64) {
+        let mut pmc = core::mem::MaybeUninit::<PROCESS_MEMORY_COUNTERS>::zeroed();
+        let size = core::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+        unsafe {
+            let ptr = pmc.as_mut_ptr();
+            (*ptr).cb = size;
+            if K32GetProcessMemoryInfo(GetCurrentProcess(), ptr, size) != 0 {
+                let filled = pmc.assume_init();
+                return (
+                    filled.WorkingSetSize as u64,
+                    filled.PeakWorkingSetSize.max(filled.WorkingSetSize) as u64,
+                );
+            }
+        }
+        (0, 0)
+    }
+
+    pub fn trim_ram() {
+        unsafe {
+            let h = GetCurrentProcess();
+            let _ = SetProcessWorkingSetSizeEx(h, usize::MAX, usize::MAX, 0);
+            let _ = K32EmptyWorkingSet(h);
+        }
+    }
+}
+
 fn read_process_ram() -> RamStats {
     #[cfg(target_os = "linux")]
     {
@@ -543,6 +605,16 @@ fn read_process_ram() -> RamStats {
             };
         }
     }
+    #[cfg(target_os = "windows")]
+    {
+        let (rss_bytes, peak_rss_bytes) = win_mem::read_ram();
+        if rss_bytes > 0 {
+            return RamStats {
+                rss_bytes,
+                peak_rss_bytes,
+            };
+        }
+    }
     RamStats {
         rss_bytes: 0,
         peak_rss_bytes: 0,
@@ -558,6 +630,10 @@ fn malloc_trim_now() {
         unsafe {
             let _ = malloc_trim(0);
         }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        win_mem::trim_ram();
     }
 }
 
@@ -1005,15 +1081,20 @@ async fn set_profile_picture(
     mgr: State<'_, Arc<AccountManager>>,
     account_id: Option<String>,
     data_base64: String,
-) -> Result<(), String> {
+) -> Result<Option<String>, String> {
     let bytes = decode_b64(&data_base64, "profile picture")?;
     let st = mgr
         .state_for(account_id.as_deref())
         .await
         .map_err(|e| e.to_string())?;
-    st.set_profile_picture(bytes)
+    let url = st
+        .set_profile_picture(bytes)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    if let Some(ref u) = url {
+        mgr.set_account_avatar(&st.account_id, Some(u)).await;
+    }
+    Ok(url)
 }
 
 #[tauri::command]
@@ -1025,7 +1106,22 @@ async fn remove_profile_picture(
         .state_for(account_id.as_deref())
         .await
         .map_err(|e| e.to_string())?;
-    st.remove_profile_picture().await.map_err(|e| e.to_string())
+    st.remove_profile_picture().await.map_err(|e| e.to_string())?;
+    mgr.set_account_avatar(&st.account_id, None).await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn refresh_avatar(
+    mgr: State<'_, Arc<AccountManager>>,
+    account_id: Option<String>,
+    jid: String,
+) -> Result<Option<String>, String> {
+    let st = mgr
+        .state_for(account_id.as_deref())
+        .await
+        .map_err(|e| e.to_string())?;
+    st.refresh_avatar(&jid).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -2083,6 +2179,7 @@ fn main() {
             vote_poll,
             set_profile_picture,
             remove_profile_picture,
+            refresh_avatar,
             post_status_text,
             post_status_media,
             revoke_status,

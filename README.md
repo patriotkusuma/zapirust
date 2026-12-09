@@ -46,7 +46,7 @@
   - Two-way sync for Archive, Pin, Mute, Star, Read state, Clear/Delete chat, Locked Chats (PIN protected), Favorites, Call Logs, Online/Last Seen presence, real Poll voting, Pin-in-Chat, View Once media, Phone Sticker sync, Business Catalog / Profile / Order Inspector, Communities, and Channels.
   - OpenGraph Composer & Bubble Link Previews, Voice Notes (`1x`/`1.5x`/`2x`), Circular Video Notes (PTV), GPS Locations, `@mention` & `/quick-reply` autocomplete, and **SQLite FTS5** instant search (`Ctrl+F` in chat, `Ctrl+K` global).
 - **Engine RAM Optimizer & Native Desktop Integration**:
-  - Single-IPC `open_chat_snapshot` switching, `bg_sync_lock` anti-hang protection, `get_ram_stats` live RSS telemetry, `optimize_ram` (Linux `malloc_trim(0)`, SQLite `wal_checkpoint(TRUNCATE)` & `shrink_memory`, 120 MB disk cache LRU pruning), WebKitGTK 250 MB memory limits, and optional **Tray Auto-Hibernate**.
+  - Single-IPC `open_chat_snapshot` switching, `bg_sync_lock` anti-hang protection, `get_ram_stats` live memory telemetry, `optimize_ram` (Linux `malloc_trim(0)` + WebKitGTK 250 MB limits, Windows `EmptyWorkingSet` / `SetProcessWorkingSetSizeEx` + WebView2 `additionalBrowserArgs` limits, SQLite `wal_checkpoint(TRUNCATE)` & `shrink_memory`, 120 MB disk cache LRU pruning), and optional **Tray Auto-Hibernate**.
   - System tray unread count tooltip, close-to-tray, desktop notifications, single-instance lock, App Lock PIN, and OS autostart toggle.
 
 ---

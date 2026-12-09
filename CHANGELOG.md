@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.1] - 2026-12-09
+
+- **Windows Memory Optimizer & WebView2 Tuning**:
+  - Added native Windows Win32 RAM inspection (`K32GetProcessMemoryInfo` Working Set + Peak) and working set trimming (`SetProcessWorkingSetSizeEx` + `K32EmptyWorkingSet`) inside `optimize_ram` and `get_ram_stats`.
+  - Tuned Edge WebView2 via `additionalBrowserArgs` in `tauri.conf.json` (`--renderer-process-limit=2`, `--js-flags=--max-old-space-size=256`, `--disable-background-networking`, preserved Tauri default flags).
+- **Profile Picture Anti-Glitch & Sync Fixes**:
+  - Layered initials `.avatar-fallback` behind opacity-transitioned `.avatar-img` and reused existing DOM avatar nodes across sidebar/account-bar/chat-header re-renders to eliminate avatar blinking.
+  - Added cooldown-guarded `refresh_avatar` backend lookup so expired WhatsApp CDN URLs recover automatically on image error.
+  - Wired `resolveChatAvatarUrl` into Status sidebar, Status pane cards, Status Viewer, and updated account-switcher avatars immediately when changing/removing profile photos in Settings.
+
 ## [0.2.0] - 2026-12-08
 
 Major feature, performance, and desktop UI overhaul over `v0.1.1`.
