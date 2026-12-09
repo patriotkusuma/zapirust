@@ -514,6 +514,10 @@ impl WaState {
         }
     }
 
+    pub fn is_task_running(&self) -> bool {
+        self.task_handle.lock().expect("task mutex").is_some()
+    }
+
     pub async fn snapshot(&self) -> StatusSnapshot {
         StatusSnapshot {
             account_id: self.account_id.clone(),

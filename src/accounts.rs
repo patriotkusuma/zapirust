@@ -44,7 +44,11 @@ pub struct AccountManager {
 }
 
 impl AccountManager {
-    pub fn init(app: &AppHandle, root_data_dir: PathBuf) -> anyhow::Result<Arc<Self>> {
+    pub fn init_with_spawn(
+        app: &AppHandle,
+        root_data_dir: PathBuf,
+        auto_spawn: bool,
+    ) -> anyhow::Result<Arc<Self>> {
         std::fs::create_dir_all(&root_data_dir)?;
         let manifest_path = root_data_dir.join("accounts.json");
 
@@ -65,7 +69,9 @@ impl AccountManager {
             std::fs::create_dir_all(&acc_dir)?;
             let db = Arc::new(AppDb::open(&acc_dir.join("whatsie-app.db"))?);
             let wa_state = WaState::new(profile.id.clone(), profile.label.clone(), db, acc_dir.clone());
-            wa_state.spawn(app.clone(), acc_dir.join("whatsie-session.db"));
+            if auto_spawn {
+                wa_state.spawn(app.clone(), acc_dir.join("whatsie-session.db"));
+            }
             states.insert(profile.id.clone(), wa_state);
         }
 
@@ -281,6 +287,24 @@ impl AccountManager {
     pub async fn all_states(&self) -> Vec<Arc<WaState>> {
         let states = self.states.read().await;
         states.values().cloned().collect()
+    }
+
+    /// Stops local whatsapp-rust tasks cleanly when switching to ZapiRust Teams Pro remote mode.
+    pub async fn stop_all_for_teams_mode(&self) {
+        let states = self.all_states().await;
+        for st in states {
+            st.abort_task();
+        }
+    }
+
+    /// Resumes local whatsapp-rust tasks when returning to Personal Free Desktop mode.
+    pub async fn ensure_all_spawned(&self, app: &AppHandle) {
+        let states = self.all_states().await;
+        for st in states {
+            if !st.is_task_running() {
+                st.spawn(app.clone(), st.data_dir.join("whatsie-session.db"));
+            }
+        }
     }
 
     async fn save_manifest(&self) -> anyhow::Result<()> {

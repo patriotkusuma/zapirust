@@ -41,6 +41,10 @@
             <button id="menu-shortcuts-btn" type="button" class="dropdown-item" data-i18n="menu.shortcuts">Keyboard Shortcuts (Ctrl+/)</button>
             <button id="menu-theme-btn" type="button" class="dropdown-item" data-i18n="menu.cycleTheme">Next ZapiRust Theme</button>
             <button id="menu-pin-lock-btn" type="button" class="dropdown-item" data-i18n="menu.appLock">App Lock PIN</button>
+            <button id="menu-teams-btn" type="button" class="dropdown-item teams-upgrade-item">
+              <span>Upgrade to Teams</span>
+              <span class="pro-pill">PRO</span>
+            </button>
             <button id="menu-settings-btn" type="button" class="dropdown-item" data-i18n="menu.settings">Settings</button>
             <div class="dropdown-sep"></div>
             <button id="menu-logout-btn" type="button" class="dropdown-item danger" data-i18n="menu.logout">Logout &amp; Unlink</button>
@@ -1060,6 +1064,36 @@
           <button id="biz-ord-fetch-btn" type="button" class="btn-primary btn-xs">Inspect</button>
         </div>
         <div id="biz-ord-result" class="blocklist-box" style="max-height:280px;margin-top:10px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="teams-modal" class="modal hidden">
+    <div class="modal-card" style="max-width:460px">
+      <div class="contacts-header" style="margin-bottom:8px">
+        <h3 style="display:flex;align-items:center;gap:8px">
+          <span>ZapiRust Teams</span>
+          <span class="pro-pill">PRO</span>
+        </h3>
+        <button id="teams-close" type="button" class="icon-btn" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p class="settings-muted" style="margin:0 0 12px;line-height:1.5">
+        Connect this desktop app directly to your hosted <strong>ZapiRust Teams</strong> workspace for multi-admin team inbox, collision guard, SLA monitor, and 1-scan cloud phone lines. Personal local connections pause automatically while in Teams Pro mode.
+      </p>
+      <div class="set-field-group">
+        <label class="set-field-label" for="teams-url-input">Teams Workspace Server URL</label>
+        <input id="teams-url-input" type="url" placeholder="http://localhost:8080 or https://teams.company.com" />
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <button id="teams-preset-local" type="button" class="btn-secondary btn-xs">Local :8080</button>
+          <button id="teams-preset-dev" type="button" class="btn-secondary btn-xs">Vite Dev :5173</button>
+        </div>
+      </div>
+      <p id="teams-error" class="upload-error-text hidden"></p>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+        <button id="teams-cancel" type="button" class="btn-secondary">Stay in Personal Mode</button>
+        <button id="teams-connect-btn" type="button" class="btn-primary">Connect &amp; Switch to Pro</button>
       </div>
     </div>
   </div>

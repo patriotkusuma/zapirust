@@ -3133,3 +3133,20 @@ kbd {
   margin-top: 4px;
   word-break: break-word;
 }
+.teams-upgrade-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pro-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: #4f46e5;
+  color: #ffffff;
+}

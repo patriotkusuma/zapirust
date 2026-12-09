@@ -292,6 +292,15 @@ const el = {
   contactsBtn: document.getElementById("menu-contacts-btn"),
   themeBtn: document.getElementById("menu-theme-btn"),
   pinLockBtn: document.getElementById("menu-pin-lock-btn"),
+  teamsBtn: document.getElementById("menu-teams-btn"),
+  teamsModal: document.getElementById("teams-modal"),
+  teamsClose: document.getElementById("teams-close"),
+  teamsCancel: document.getElementById("teams-cancel"),
+  teamsUrlInput: document.getElementById("teams-url-input"),
+  teamsPresetLocal: document.getElementById("teams-preset-local"),
+  teamsPresetDev: document.getElementById("teams-preset-dev"),
+  teamsConnectBtn: document.getElementById("teams-connect-btn"),
+  teamsError: document.getElementById("teams-error"),
   logoutBtn: document.getElementById("menu-logout-btn"),
   channelsModal: document.getElementById("channels-modal"),
   channelsClose: document.getElementById("channels-close"),
@@ -5839,6 +5848,63 @@ el.settingsBtn.addEventListener("click", () => {
   refreshSettingsModal();
 });
 el.settingsClose.addEventListener("click", () => el.settingsModal.classList.add("hidden"));
+
+async function openTeamsUpgradeModal(offlineNoticeUrl) {
+  if (!el.teamsModal) return;
+  if (el.teamsError) {
+    if (offlineNoticeUrl) {
+      el.teamsError.textContent = `Teams server ${offlineNoticeUrl} is currently unreachable. Check the server URL or stay in Personal Mode.`;
+      el.teamsError.classList.remove("hidden");
+    } else {
+      el.teamsError.classList.add("hidden");
+      el.teamsError.textContent = "";
+    }
+  }
+  try {
+    const cfg = await invoke("get_teams_mode");
+    if (el.teamsUrlInput && cfg && cfg.server_url) {
+      el.teamsUrlInput.value = cfg.server_url;
+    } else if (el.teamsUrlInput && !el.teamsUrlInput.value) {
+      el.teamsUrlInput.value = "http://localhost:8080";
+    }
+  } catch {}
+  el.teamsModal.classList.remove("hidden");
+  el.teamsUrlInput?.focus();
+}
+
+el.teamsBtn?.addEventListener("click", () => {
+  closeToolbarMenus(null);
+  void openTeamsUpgradeModal();
+});
+el.teamsClose?.addEventListener("click", () => el.teamsModal?.classList.add("hidden"));
+el.teamsCancel?.addEventListener("click", () => el.teamsModal?.classList.add("hidden"));
+el.teamsPresetLocal?.addEventListener("click", () => {
+  if (el.teamsUrlInput) el.teamsUrlInput.value = "http://localhost:8080";
+});
+el.teamsPresetDev?.addEventListener("click", () => {
+  if (el.teamsUrlInput) el.teamsUrlInput.value = "http://localhost:5173";
+});
+el.teamsConnectBtn?.addEventListener("click", async () => {
+  const url = el.teamsUrlInput?.value.trim() || "";
+  if (!url) return;
+  el.teamsConnectBtn.disabled = true;
+  el.teamsConnectBtn.textContent = "Connecting...";
+  if (el.teamsError) {
+    el.teamsError.classList.add("hidden");
+    el.teamsError.textContent = "";
+  }
+  try {
+    const activeTheme = document.documentElement.dataset.theme || "pure";
+    await invoke("connect_teams_workspace", { serverUrl: url, theme: activeTheme });
+  } catch (err) {
+    if (el.teamsError) {
+      el.teamsError.textContent = String(err);
+      el.teamsError.classList.remove("hidden");
+    }
+    el.teamsConnectBtn.disabled = false;
+    el.teamsConnectBtn.textContent = "Connect & Switch to Pro";
+  }
+});
 el.setPushSave.addEventListener("click", async () => {
   const name = el.setPushName.value.trim();
   if (!name) return;
@@ -7818,6 +7884,12 @@ async function init() {
   await listen("app:tray-shown", () => {
     wakeUiFromTray().catch(() => {});
   });
+  await listen("app:open-teams-modal", () => {
+    void openTeamsUpgradeModal();
+  });
+  await listen("app:teams-offline", (e) => {
+    void openTeamsUpgradeModal(e.payload);
+  });
   await listen("app:upload-progress", (e) => {
     const p = e.payload;
     if (!p || !p.transfer_id) return;
@@ -8175,7 +8247,7 @@ document.addEventListener("keydown", (e) => {
       el.pickerPopover.classList.add("hidden");
       return;
     }
-    for (const m of [el.businessModal, el.communitiesModal, el.lightboxModal, el.channelsModal, el.labelsModal, el.quickRepliesModal, el.shortcutsModal, el.infoModal, el.forwardModal, el.starredModal, el.postStatusModal, el.settingsModal, el.newChatModal, el.locModal, el.pollModal, el.addAccountModal, el.contactsModal]) {
+    for (const m of [el.teamsModal, el.businessModal, el.communitiesModal, el.lightboxModal, el.channelsModal, el.labelsModal, el.quickRepliesModal, el.shortcutsModal, el.infoModal, el.forwardModal, el.starredModal, el.postStatusModal, el.settingsModal, el.newChatModal, el.locModal, el.pollModal, el.addAccountModal, el.contactsModal]) {
       if (m && !m.classList.contains("hidden")) {
         if (m === el.lightboxModal) {
           releaseMediaElements(el.lbStage);

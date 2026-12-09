@@ -4,6 +4,7 @@ mod accounts;
 mod backend;
 mod db;
 mod link_preview;
+mod teams_mode;
 
 use std::sync::Arc;
 
@@ -24,6 +25,10 @@ use backend::{
 use db::{
     CallLogItem, ChatSummary, ContactItem, MessageItem, OpenChatPayload, QuickReplyItem, SearchHit,
     SyncedStickerItem,
+};
+use teams_mode::{
+    build_desktop_teams_url, normalize_teams_server_url, verify_teams_server, TeamsModeConfig,
+    TeamsModeController,
 };
 
 #[tauri::command]
@@ -2097,6 +2102,78 @@ async fn get_status_thumbnails(
     st.get_status_thumbnails().map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+async fn get_teams_mode(
+    teams: State<'_, Arc<TeamsModeController>>,
+) -> Result<TeamsModeConfig, String> {
+    Ok(teams.get_config().await)
+}
+
+async fn switch_to_personal_mode(
+    app: &AppHandle,
+    open_teams_modal: bool,
+) -> Result<TeamsModeConfig, String> {
+    let mgr = app.state::<Arc<AccountManager>>();
+    let teams = app.state::<Arc<TeamsModeController>>();
+    let cur = teams.get_config().await;
+    let cfg = TeamsModeConfig {
+        enabled: false,
+        server_url: cur.server_url,
+        theme: cur.theme,
+    };
+    teams.save_config(cfg.clone()).await?;
+    mgr.ensure_all_spawned(app).await;
+
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_title("ZapiRust");
+        if let Some(home) = teams.home_url().await {
+            let _ = window.navigate(home);
+        }
+        if open_teams_modal {
+            show_main_window(app);
+            let _ = window.emit("app:open-teams-modal", ());
+        }
+    }
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        let _ = tray.set_tooltip(Some("ZapiRust"));
+    }
+    Ok(cfg)
+}
+
+#[tauri::command]
+async fn connect_teams_workspace(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    mgr: State<'_, Arc<AccountManager>>,
+    teams: State<'_, Arc<TeamsModeController>>,
+    server_url: String,
+    theme: Option<String>,
+) -> Result<TeamsModeConfig, String> {
+    let clean_url = normalize_teams_server_url(&server_url)?;
+    verify_teams_server(&clean_url).await?;
+    let parsed = build_desktop_teams_url(&clean_url, theme.as_deref())?;
+
+    mgr.stop_all_for_teams_mode().await;
+    let cfg = TeamsModeConfig {
+        enabled: true,
+        server_url: Some(clean_url),
+        theme,
+    };
+    teams.save_config(cfg.clone()).await?;
+
+    let _ = window.set_title("ZapiRust Teams");
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        let _ = tray.set_tooltip(Some("ZapiRust Teams (Cloud Mode)"));
+    }
+    window.navigate(parsed).map_err(|e| e.to_string())?;
+    Ok(cfg)
+}
+
+#[tauri::command]
+async fn disconnect_teams_workspace(app: AppHandle) -> Result<TeamsModeConfig, String> {
+    switch_to_personal_mode(&app, false).await
+}
+
 fn toggle_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let is_visible = window.is_visible().unwrap_or(false);
@@ -2123,6 +2200,19 @@ fn show_main_window(app: &AppHandle) {
 
 fn main() {
     tauri::Builder::default()
+        .on_page_load(|webview, payload| {
+            if matches!(payload.event(), tauri::webview::PageLoadEvent::Started)
+                && payload
+                    .url()
+                    .query_pairs()
+                    .any(|(k, v)| k == "zapirust_action" && v == "personal")
+            {
+                let app_handle = webview.app_handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = switch_to_personal_mode(&app_handle, false).await;
+                });
+            }
+        })
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -2244,6 +2334,9 @@ fn main() {
             get_status_thumbnails,
             get_ram_stats,
             optimize_ram,
+            get_teams_mode,
+            connect_teams_workspace,
+            disconnect_teams_workspace,
             logout
         ])
         .setup(|app| {
@@ -2260,7 +2353,11 @@ fn main() {
             }
 
             let data_dir = app.path().app_data_dir()?;
-            let mgr = AccountManager::init(app.handle(), data_dir)?;
+            let teams_ctrl = TeamsModeController::init(data_dir.clone())?;
+            let teams_enabled = teams_ctrl.is_enabled_sync();
+            app.manage(teams_ctrl.clone());
+
+            let mgr = AccountManager::init_with_spawn(app.handle(), data_dir, !teams_enabled)?;
             app.manage(mgr.clone());
 
             let ram_mgr = Arc::clone(&mgr);
@@ -2275,6 +2372,36 @@ fn main() {
             });
 
             if let Some(window) = app.get_webview_window("main") {
+                if let Ok(initial_url) = window.url() {
+                    let ctrl = Arc::clone(&teams_ctrl);
+                    tauri::async_runtime::block_on(async move {
+                        ctrl.set_home_url(initial_url).await;
+                    });
+                }
+                if teams_enabled {
+                    let ctrl = Arc::clone(&teams_ctrl);
+                    let win_teams = window.clone();
+                    let app_teams = app.handle().clone();
+                    tauri::async_runtime::spawn(async move {
+                        let cfg = ctrl.get_config().await;
+                        if let Some(url_str) = cfg.server_url {
+                            if verify_teams_server(&url_str).await.is_ok() {
+                                if let Ok(parsed) =
+                                    build_desktop_teams_url(&url_str, cfg.theme.as_deref())
+                                {
+                                    let _ = win_teams.set_title("ZapiRust Teams");
+                                    if let Some(tray) = app_teams.tray_by_id("main-tray") {
+                                        let _ = tray.set_tooltip(Some("ZapiRust Teams (Cloud Mode)"));
+                                    }
+                                    let _ = win_teams.navigate(parsed);
+                                    return;
+                                }
+                            }
+                            let _ = win_teams.emit("app:teams-offline", url_str);
+                        }
+                    });
+                }
+
                 #[cfg(target_os = "linux")]
                 let _ = window.with_webview(|wv| {
                     use webkit2gtk::{CacheModel, SettingsExt, WebContextExt, WebViewExt};
@@ -2317,8 +2444,10 @@ fn main() {
             }
 
             let show_item = MenuItem::with_id(app, "show_hide", "Show / Hide", true, None::<&str>)?;
+            let switch_mode_item =
+                MenuItem::with_id(app, "switch_mode", "Teams Pro / Personal Mode", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
+            let menu = Menu::with_items(app, &[&show_item, &switch_mode_item, &quit_item])?;
 
             let mut tray_builder = TrayIconBuilder::with_id("main-tray")
                 .menu(&menu)
@@ -2326,6 +2455,17 @@ fn main() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show_hide" => toggle_main_window(app),
+                    "switch_mode" => {
+                        let app_handle = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let was_enabled = app_handle
+                                .state::<Arc<TeamsModeController>>()
+                                .get_config()
+                                .await
+                                .enabled;
+                            let _ = switch_to_personal_mode(&app_handle, !was_enabled).await;
+                        });
+                    }
                     "quit" => app.exit(0),
                     _ => {}
                 })
