@@ -292,6 +292,8 @@ const el = {
   contactsBtn: document.getElementById("menu-contacts-btn"),
   themeBtn: document.getElementById("menu-theme-btn"),
   pinLockBtn: document.getElementById("menu-pin-lock-btn"),
+  quickTeamsBtn: document.getElementById("quick-teams-btn"),
+  quickTeamsCfgBtn: document.getElementById("quick-teams-cfg-btn"),
   teamsBtn: document.getElementById("menu-teams-btn"),
   teamsModal: document.getElementById("teams-modal"),
   teamsClose: document.getElementById("teams-close"),
@@ -2568,13 +2570,14 @@ function updateChatHeaderFlags() {
 }
 
 function renderChatList() {
+  const prevChatScroll = el.chatList.scrollTop;
   const prevAvatars = new Map();
   for (const prevItem of el.chatList.querySelectorAll(".chat-item[data-chat-jid]")) {
     const jidKey = prevItem.dataset.chatJid;
     const prevAv = prevItem.querySelector(".avatar");
     if (jidKey && prevAv) prevAvatars.set(jidKey, prevAv);
   }
-  el.chatList.innerHTML = "";
+  const chatFrag = document.createDocumentFragment();
 
   if (state.activeTab === "archived" || state.activeTab === "locked") {
     const back = document.createElement("div");
@@ -2584,7 +2587,7 @@ function renderChatList() {
       state.activeTab = "chats";
       refreshChats();
     };
-    el.chatList.append(back);
+    chatFrag.append(back);
   } else if (state.activeTab === "chats" && !state.searchQuery.trim()) {
     const archRow = document.createElement("div");
     archRow.className = "folder-row";
@@ -2612,7 +2615,7 @@ function renderChatList() {
       state.activeTab = "locked";
       refreshChats();
     };
-    el.chatList.append(archRow, lockRow);
+    chatFrag.append(archRow, lockRow);
 
     const strip = document.createElement("div");
     strip.className = "label-chips-row";
@@ -2653,14 +2656,14 @@ function renderChatList() {
       };
       strip.append(chip);
     }
-    el.chatList.append(strip);
+    chatFrag.append(strip);
   } else if (state.activeTab === "channels") {
     const chBtn = document.createElement("button");
     chBtn.type = "button";
     chBtn.className = "btn-secondary btn-xs status-new-btn";
     chBtn.textContent = t("folder.joinChannels");
     chBtn.onclick = openChannelsModal;
-    el.chatList.append(chBtn);
+    chatFrag.append(chBtn);
   }
 
   let visibleChats = state.chats;
@@ -2728,14 +2731,14 @@ function renderChatList() {
 
     info.append(top, bottom);
     item.append(avatar, info);
-    el.chatList.append(item);
+    chatFrag.append(item);
   }
 
   if (state.searchHits.length > 0) {
     const label = document.createElement("div");
     label.className = "section-label";
     label.textContent = "Messages";
-    el.chatList.append(label);
+    chatFrag.append(label);
 
     for (const hit of state.searchHits) {
       const item = document.createElement("div");
@@ -2761,9 +2764,12 @@ function renderChatList() {
 
       info.append(top, preview);
       item.append(info);
-      el.chatList.append(item);
+      chatFrag.append(item);
     }
   }
+
+  el.chatList.replaceChildren(chatFrag);
+  el.chatList.scrollTop = prevChatScroll;
 }
 
 const autoMediaQueue = [];
@@ -2940,6 +2946,9 @@ async function selectChat(jid, name, avatarUrl = null, chatObj = null) {
   state.activeChat = chatEntry;
   state.msgOffset = 0;
   state.pendingMentions = [];
+  chatPinnedToBottom = true;
+  lastMsgScrollTop = 0;
+  lastMsgScrollHeight = 0;
   if (el.composerSuggest) el.composerSuggest.classList.add("hidden");
   setReplyTarget(null);
   el.emptyState.classList.add("hidden");
@@ -3069,6 +3078,33 @@ function createLoadOlderButton() {
   return btn;
 }
 
+let chatPinnedToBottom = true;
+let lastMsgScrollTop = 0;
+let lastMsgScrollHeight = 0;
+
+function lockMessageListToBottom() {
+  if (!el.messageList) return;
+  el.messageList.scrollTop = el.messageList.scrollHeight;
+  lastMsgScrollTop = el.messageList.scrollTop;
+  lastMsgScrollHeight = el.messageList.scrollHeight;
+  chatPinnedToBottom = true;
+  if (el.scrollBottomBtn) el.scrollBottomBtn.classList.add("hidden");
+}
+
+function keepScrollAfterMediaChange(row, wasPinned, prevTop, prevHeight) {
+  if (!el.messageList) return;
+  if (wasPinned || chatPinnedToBottom) {
+    lockMessageListToBottom();
+    return;
+  }
+  const delta = el.messageList.scrollHeight - prevHeight;
+  if (delta > 0 && row && row.offsetTop < prevTop + 24) {
+    el.messageList.scrollTop = prevTop + delta;
+  }
+  lastMsgScrollTop = el.messageList.scrollTop;
+  lastMsgScrollHeight = el.messageList.scrollHeight;
+}
+
 function renderMessages(msgs, { preserveScroll = false } = {}) {
   const prevTop = el.messageList.scrollTop;
   const prevHeight = el.messageList.scrollHeight;
@@ -3121,10 +3157,12 @@ function renderMessages(msgs, { preserveScroll = false } = {}) {
   el.messageList.dataset.lastDateKey = prevDk;
   el.messageList.appendChild(frag);
   appendPendingUploadsToChat();
-  if (!preserveScroll || wasNearBottom) {
-    el.messageList.scrollTop = el.messageList.scrollHeight;
+  if (!preserveScroll || wasNearBottom || chatPinnedToBottom) {
+    lockMessageListToBottom();
   } else {
     el.messageList.scrollTop = prevTop + Math.max(0, el.messageList.scrollHeight - prevHeight);
+    lastMsgScrollTop = el.messageList.scrollTop;
+    lastMsgScrollHeight = el.messageList.scrollHeight;
   }
 }
 
@@ -3260,6 +3298,9 @@ async function attachLinkPreviewCard(bubble, afterEl, url) {
     img.src = meta.image;
     img.alt = "";
     img.loading = "lazy";
+    img.onload = () => {
+      if (chatPinnedToBottom) lockMessageListToBottom();
+    };
     img.onerror = () => img.remove();
     card.append(img);
   }
@@ -3280,7 +3321,11 @@ async function attachLinkPreviewCard(bubble, afterEl, url) {
     info.append(desc);
   }
   card.append(info);
+  const wasPinned = chatPinnedToBottom;
+  const prevTop = el.messageList ? el.messageList.scrollTop : 0;
+  const prevHeight = el.messageList ? el.messageList.scrollHeight : 0;
   afterEl.insertAdjacentElement("afterend", card);
+  keepScrollAfterMediaChange(bubble.closest(".msg-row"), wasPinned, prevTop, prevHeight);
 }
 
 function appendMessageBubble(m) {
@@ -3491,6 +3536,9 @@ function createMessageElement(m) {
           chatJid: m.chat_jid,
           msgId: m.id,
         });
+        const wasPinned = chatPinnedToBottom;
+        const prevTop = el.messageList ? el.messageList.scrollTop : 0;
+        const prevHeight = el.messageList ? el.messageList.scrollHeight : 0;
         loadBtn.remove();
         if (isViewOnce && res.msg_type === "image") {
           state.viewedOnceIds.add(m.id);
@@ -3502,11 +3550,18 @@ function createMessageElement(m) {
           openLightbox("View Once Photo", res.data_url, `view_once_${m.id}.jpg`);
           return;
         }
+        const bindAsyncMediaScroll = (mediaEl) => {
+          const onReady = () =>
+            keepScrollAfterMediaChange(row, chatPinnedToBottom, lastMsgScrollTop, lastMsgScrollHeight);
+          mediaEl.addEventListener("load", onReady, { once: true });
+          mediaEl.addEventListener("loadedmetadata", onReady, { once: true });
+        };
         if (res.msg_type === "sticker") {
           const img = document.createElement("img");
           img.className = "sticker-media";
           img.src = res.data_url;
           img.title = "Click Save Sticker to keep";
+          bindAsyncMediaScroll(img);
           bubble.insertBefore(img, reactDisplay);
           const saveBtn = document.createElement("button");
           saveBtn.type = "button";
@@ -3521,6 +3576,7 @@ function createMessageElement(m) {
           img.style.cursor = "zoom-in";
           img.src = res.data_url;
           img.onclick = () => openLightbox("Image", res.data_url, `image_${m.id}.jpg`);
+          bindAsyncMediaScroll(img);
           bubble.insertBefore(img, reactDisplay);
         } else if (res.msg_type === "gif") {
           const gif = document.createElement("video");
@@ -3530,6 +3586,7 @@ function createMessageElement(m) {
           gif.muted = true;
           gif.playsInline = true;
           gif.src = res.data_url;
+          bindAsyncMediaScroll(gif);
           bubble.insertBefore(gif, reactDisplay);
           // Auto-record GIF in local Recent GIFs
           const savedGifs = loadSavedList(GIFS_KEY);
@@ -3544,6 +3601,7 @@ function createMessageElement(m) {
           vid.controls = true;
           vid.playsInline = true;
           vid.src = res.data_url;
+          bindAsyncMediaScroll(vid);
           wrap.append(vid);
           bubble.insertBefore(wrap, reactDisplay);
         } else if (res.msg_type === "audio") {
@@ -3570,6 +3628,7 @@ function createMessageElement(m) {
           video.controls = true;
           video.className = "media-preview";
           video.src = res.data_url;
+          bindAsyncMediaScroll(video);
           bubble.insertBefore(video, reactDisplay);
           const dl = document.createElement("a");
           dl.href = res.data_url;
@@ -3588,6 +3647,7 @@ function createMessageElement(m) {
           link.textContent = "Save File";
           bubble.insertBefore(link, reactDisplay);
         }
+        keepScrollAfterMediaChange(row, wasPinned, prevTop, prevHeight);
       } catch (err) {
         loadBtn.disabled = false;
         loadBtn.textContent = "Retry load";
@@ -4033,10 +4093,19 @@ el.msgInput.addEventListener("input", () => {
 
 if (el.messageList && el.scrollBottomBtn) {
   el.messageList.addEventListener("scroll", () => {
-    const gap = el.messageList.scrollHeight - el.messageList.scrollTop - el.messageList.clientHeight;
+    const curTop = el.messageList.scrollTop;
+    const curHeight = el.messageList.scrollHeight;
+    const gap = curHeight - curTop - el.messageList.clientHeight;
+    const heightGrewWithoutScrollUp = curHeight > lastMsgScrollHeight && curTop >= lastMsgScrollTop - 2;
+    if (!heightGrewWithoutScrollUp) {
+      chatPinnedToBottom = gap < 140;
+    }
+    lastMsgScrollTop = curTop;
+    lastMsgScrollHeight = curHeight;
     el.scrollBottomBtn.classList.toggle("hidden", gap < 140);
   });
   el.scrollBottomBtn.addEventListener("click", () => {
+    chatPinnedToBottom = true;
     el.messageList.scrollTo({ top: el.messageList.scrollHeight, behavior: "smooth" });
   });
 }
@@ -5872,6 +5941,31 @@ async function openTeamsUpgradeModal(offlineNoticeUrl) {
   el.teamsUrlInput?.focus();
 }
 
+async function switchDirectlyToTeams() {
+  if (el.quickTeamsBtn) el.quickTeamsBtn.disabled = true;
+  try {
+    const cfg = await invoke("get_teams_mode");
+    const savedUrl = cfg && cfg.server_url ? String(cfg.server_url).trim() : "";
+    if (!savedUrl) {
+      if (el.quickTeamsBtn) el.quickTeamsBtn.disabled = false;
+      await openTeamsUpgradeModal();
+      return;
+    }
+    const activeTheme = document.documentElement.dataset.theme || "obsidian";
+    await invoke("connect_teams_workspace", { serverUrl: savedUrl, theme: activeTheme });
+  } catch {
+    if (el.quickTeamsBtn) el.quickTeamsBtn.disabled = false;
+    let cfgUrl = null;
+    try {
+      const cfg = await invoke("get_teams_mode");
+      cfgUrl = cfg && cfg.server_url ? cfg.server_url : null;
+    } catch {}
+    await openTeamsUpgradeModal(cfgUrl || undefined);
+  }
+}
+
+el.quickTeamsBtn?.addEventListener("click", () => void switchDirectlyToTeams());
+el.quickTeamsCfgBtn?.addEventListener("click", () => void openTeamsUpgradeModal());
 el.teamsBtn?.addEventListener("click", () => {
   closeToolbarMenus(null);
   void openTeamsUpgradeModal();
@@ -5894,7 +5988,7 @@ el.teamsConnectBtn?.addEventListener("click", async () => {
     el.teamsError.textContent = "";
   }
   try {
-    const activeTheme = document.documentElement.dataset.theme || "pure";
+    const activeTheme = document.documentElement.dataset.theme || "obsidian";
     await invoke("connect_teams_workspace", { serverUrl: url, theme: activeTheme });
   } catch (err) {
     if (el.teamsError) {
@@ -7714,8 +7808,8 @@ async function init() {
     if (msg.chat_jid === state.activeJid) {
       const nearBottom = el.messageList.scrollHeight - (el.messageList.scrollTop + el.messageList.clientHeight) < 180;
       appendMessageBubble(msg);
-      if (nearBottom || msg.from_me) {
-        el.messageList.scrollTop = el.messageList.scrollHeight;
+      if (nearBottom || chatPinnedToBottom || msg.from_me) {
+        lockMessageListToBottom();
       }
       invoke("mark_read", {
         accountId: state.activeAccountId,
