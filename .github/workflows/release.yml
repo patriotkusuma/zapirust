@@ -5,23 +5,150 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag name (e.g. v0.2.2-internal.1)'
+        required: false
+        default: 'v0.2.2-internal.1'
+        type: string
+      bundle_version:
+        description: 'Numeric MSI/NSIS version (MAJOR.MINOR.PATCH, e.g. 0.2.2)'
+        required: false
+        default: '0.2.2'
+        type: string
+      release_mode:
+        description: 'Release visibility (draft stays private to repo admins)'
+        required: false
+        default: 'draft'
+        type: choice
+        options:
+          - draft
+          - prerelease
+          - release
+      windows_only:
+        description: 'Build Windows installers only'
+        required: false
+        default: true
+        type: boolean
+      use_internal_secret_url:
+        description: 'Embed INTERNAL_TEAMS_URL repository secret as default Teams preset'
+        required: false
+        default: true
+        type: boolean
+      default_teams_url:
+        description: 'Optional Teams URL override (leave blank to use secret)'
+        required: false
+        default: ''
+        type: string
+      default_teams_label:
+        description: 'Optional label for the Teams Cloud preset button'
+        required: false
+        default: 'Cloud Sandbox'
+        type: string
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      platforms: ${{ steps.meta.outputs.platforms }}
+      tag_name: ${{ steps.meta.outputs.tag_name }}
+      release_name: ${{ steps.meta.outputs.release_name }}
+      is_draft: ${{ steps.meta.outputs.is_draft }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+    steps:
+      - id: meta
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          WINDOWS_ONLY: ${{ inputs.windows_only }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+          RELEASE_MODE: ${{ inputs.release_mode }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$WINDOWS_ONLY" = "true" ]; then
+              echo 'platforms=["windows-latest"]' >> "$GITHUB_OUTPUT"
+            else
+              echo 'platforms=["ubuntu-22.04","windows-latest"]' >> "$GITHUB_OUTPUT"
+            fi
+            TAG="${INPUT_TAG:-v0.2.2-internal.1}"
+            echo "tag_name=$TAG" >> "$GITHUB_OUTPUT"
+            if [ "$RELEASE_MODE" = "draft" ]; then
+              echo "release_name=ZapiRust $TAG (Internal Draft)" >> "$GITHUB_OUTPUT"
+              echo "is_draft=true" >> "$GITHUB_OUTPUT"
+              echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+            elif [ "$RELEASE_MODE" = "prerelease" ]; then
+              echo "release_name=ZapiRust $TAG" >> "$GITHUB_OUTPUT"
+              echo "is_draft=false" >> "$GITHUB_OUTPUT"
+              echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "release_name=ZapiRust $TAG" >> "$GITHUB_OUTPUT"
+              echo "is_draft=false" >> "$GITHUB_OUTPUT"
+              echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo 'platforms=["ubuntu-22.04","windows-latest"]' >> "$GITHUB_OUTPUT"
+            echo 'tag_name=v__VERSION__' >> "$GITHUB_OUTPUT"
+            echo 'release_name=ZapiRust v__VERSION__' >> "$GITHUB_OUTPUT"
+            echo 'is_draft=false' >> "$GITHUB_OUTPUT"
+            echo 'is_prerelease=false' >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: prepare
     permissions:
       contents: write
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: ubuntu-22.04
-            args: ''
-          - platform: windows-latest
-            args: ''
+        platform: ${{ fromJson(needs.prepare.outputs.platforms) }}
 
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Patch internal build metadata
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          BUNDLE_VERSION: ${{ inputs.bundle_version }}
+          INPUT_TEAMS_URL: ${{ inputs.default_teams_url }}
+          USE_SECRET_URL: ${{ inputs.use_internal_secret_url }}
+          SECRET_TEAMS_URL: ${{ secrets.INTERNAL_TEAMS_URL }}
+          INTERNAL_TEAMS_LABEL: ${{ inputs.default_teams_label }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const bundleVer = (process.env.BUNDLE_VERSION || "").trim();
+            if (bundleVer) {
+              if (!/^\d+\.\d+\.\d+$/.test(bundleVer)) {
+                throw new Error("bundle_version must be numeric X.Y.Z for WiX MSI");
+              }
+              const conf = JSON.parse(fs.readFileSync("tauri.conf.json", "utf8"));
+              conf.version = bundleVer;
+              fs.writeFileSync("tauri.conf.json", JSON.stringify(conf, null, 2) + "\n");
+              const cargo = fs.readFileSync("Cargo.toml", "utf8");
+              fs.writeFileSync("Cargo.toml", cargo.replace(/^version = ".*"$/m, `version = "${bundleVer}"`));
+            }
+            const explicitUrl = (process.env.INPUT_TEAMS_URL || "").trim();
+            const secretUrl = process.env.USE_SECRET_URL === "true" ? (process.env.SECRET_TEAMS_URL || "").trim() : "";
+            const teamsUrl = explicitUrl || secretUrl;
+            const teamsLabel = (process.env.INTERNAL_TEAMS_LABEL || "Cloud Sandbox").trim() || "Cloud Sandbox";
+            if (teamsUrl) {
+              let appJs = fs.readFileSync("dist/app.js", "utf8");
+              if (!appJs.includes("const DEFAULT_TEAMS_CLOUD_URL = \"\";")) {
+                throw new Error("DEFAULT_TEAMS_CLOUD_URL placeholder not found in dist/app.js");
+              }
+              appJs = appJs.replace(
+                "const DEFAULT_TEAMS_CLOUD_URL = \"\";",
+                "const DEFAULT_TEAMS_CLOUD_URL = " + JSON.stringify(teamsUrl) + ";"
+              );
+              appJs = appJs.replace(
+                "const DEFAULT_TEAMS_CLOUD_LABEL = \"Cloud Sandbox\";",
+                "const DEFAULT_TEAMS_CLOUD_LABEL = " + JSON.stringify(teamsLabel) + ";"
+              );
+              fs.writeFileSync("dist/app.js", appJs);
+            }
+          '
 
       - name: Install Linux dependencies
         if: matrix.platform == 'ubuntu-22.04'
@@ -40,29 +167,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: v__VERSION__
-          releaseName: 'ZapiRust v__VERSION__'
+          tagName: ${{ needs.prepare.outputs.tag_name }}
+          releaseName: ${{ needs.prepare.outputs.release_name }}
           releaseBody: |
-            ## What's New in ZapiRust v__VERSION__
+            ## What's New in ZapiRust
 
-            ### Original Themes, Customizer & Multi-Language
-            - **6 Built-in ZapiRust Themes**: Independent theme engine (`Zapi Obsidian`, `Rustacean Forge`, `Electric Cyber`, `Amethyst Dusk`, `GitHub Dark`, `Zapi Daylight`) without relying on OS themes.
-            - **Custom Theme Builder**: Customize accent, background, sidebar, outgoing & incoming bubble colors live with JSON import/export.
-            - **Multi-Language Support (`en`, `id`, `jv`, `ms`, `ja`)**: Instant runtime localization across navigation, Settings, Status, Business Hub, dialogs, and date pills.
-
-            ### UI Overhaul, Status Thumbnails & Performance
-            - **Two-Pane Desktop Settings & Vector UI**: Modern category-based Settings dialog with pill switches and monochrome SVG icons across toolbars, folders, and cards.
-            - **Status Updates Workspace & Peek Thumbnails**: Dedicated right-side `My Status` + `Recent Updates` grid with lightweight local `jpeg_thumbnail` previews, background color swatches, direct status replies, and accurate `HistorySync` sender ownership.
-            - **Instant Chat Switching, Inline Upload Progress & RAM Optimizer**: Single-IPC `open_chat_snapshot`, `DocumentFragment` timeline batching, single-flight `HistorySync` lock, WhatsApp-style inline chat attachment bubbles with streaming byte-level upload progress + in-bubble Retry, flicker-free avatar rendering with expired-URL refresh, plus cross-platform Engine RAM Optimizer (Linux `malloc_trim` + WebKitGTK limits, Windows Working Set trim + WebView2 tuning, SQLite `shrink_memory`, 120 MB media cache pruning, and tray Auto-Hibernate).
-
-            ### Sync, Messaging, Groups, Channels & Business
-            - **Full Two-Way App State Sync**: Archive, Pin, Mute, Star, Read state, Clear/Delete chat, Locked chats, Favorites, Calls history, Online/Last Seen presence, Pin-in-Chat, View Once media, real Poll voting, Forward/Starred, `@mention` & `/` autocomplete, Find in Chat (`Ctrl+F`), and Phone Stickers sync.
-            - **Groups, Communities & Channels**: Full group admin controls (photo, subject, description, invite reset/join, announce/locked/approval toggles, join requests), Communities + subgroups, and Channels create/edit/delete/polls.
-            - **WhatsApp Business Hub**: Storefront Catalog + Collections viewer, Edit My Business Profile, Order Inspector, Labels, Quick Replies, and interactive `[Product:]` / `[Order:]` chat cards.
-
-            ---
-            See [CHANGELOG.md](https://github.com/patriotkusuma/zapirust/blob/main/CHANGELOG.md) for the complete breakdown.
-            Powered by [`oxidezap/whatsapp-rust`](https://github.com/oxidezap/whatsapp-rust) + Tauri v2 + SQLite FTS5.
-          releaseDraft: false
-          prerelease: false
-          args: ${{ matrix.args }}
+            - **Teams PRO Remote Mode & Personal Switcher**: One-click switch between local Personal desktop mode and remote ZapiRust Teams workspace with automatic theme sync (`Pure`/`Obsidian`, `Rust`, `Cyber`, `Amethyst`, `GitHub Dark`, `Daylight`).
+            - **UI & Scroll Stability**: Preserved timeline/sidebar scroll positions during live sync updates and media hydration.
+            - **Core Desktop Engine**: Multi-account `whatsapp-rust` + SQLite FTS5, two-way AppState sync, streaming media uploads, Business Hub, Communities/Channels, and RAM Optimizer.
+          releaseDraft: ${{ needs.prepare.outputs.is_draft }}
+          prerelease: ${{ needs.prepare.outputs.is_prerelease }}
+          args: ''

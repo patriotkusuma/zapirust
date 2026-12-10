@@ -1100,7 +1100,8 @@
       <div class="set-field-group">
         <label class="set-field-label" for="teams-url-input">Teams Workspace Server URL</label>
         <input id="teams-url-input" type="url" placeholder="http://localhost:8080 or https://teams.company.com" />
-        <div style="display:flex;gap:8px;margin-top:6px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+          <button id="teams-preset-cloud" type="button" class="btn-secondary btn-xs hidden">Cloud Sandbox</button>
           <button id="teams-preset-local" type="button" class="btn-secondary btn-xs">Local :8080</button>
           <button id="teams-preset-dev" type="button" class="btn-secondary btn-xs">Vite Dev :5173</button>
         </div>

@@ -299,6 +299,7 @@ const el = {
   teamsClose: document.getElementById("teams-close"),
   teamsCancel: document.getElementById("teams-cancel"),
   teamsUrlInput: document.getElementById("teams-url-input"),
+  teamsPresetCloud: document.getElementById("teams-preset-cloud"),
   teamsPresetLocal: document.getElementById("teams-preset-local"),
   teamsPresetDev: document.getElementById("teams-preset-dev"),
   teamsConnectBtn: document.getElementById("teams-connect-btn"),
@@ -5918,6 +5919,19 @@ el.settingsBtn.addEventListener("click", () => {
 });
 el.settingsClose.addEventListener("click", () => el.settingsModal.classList.add("hidden"));
 
+const DEFAULT_TEAMS_CLOUD_URL = "";
+const DEFAULT_TEAMS_CLOUD_LABEL = "Cloud Sandbox";
+
+function mapDesktopThemeForTeams(themeId) {
+  const id = String(themeId || "obsidian").trim();
+  return id === "obsidian" ? "pure" : id;
+}
+
+if (el.teamsPresetCloud && DEFAULT_TEAMS_CLOUD_URL) {
+  el.teamsPresetCloud.textContent = DEFAULT_TEAMS_CLOUD_LABEL;
+  el.teamsPresetCloud.classList.remove("hidden");
+}
+
 async function openTeamsUpgradeModal(offlineNoticeUrl) {
   if (!el.teamsModal) return;
   if (el.teamsError) {
@@ -5934,7 +5948,7 @@ async function openTeamsUpgradeModal(offlineNoticeUrl) {
     if (el.teamsUrlInput && cfg && cfg.server_url) {
       el.teamsUrlInput.value = cfg.server_url;
     } else if (el.teamsUrlInput && !el.teamsUrlInput.value) {
-      el.teamsUrlInput.value = "http://localhost:8080";
+      el.teamsUrlInput.value = DEFAULT_TEAMS_CLOUD_URL || "http://localhost:8080";
     }
   } catch {}
   el.teamsModal.classList.remove("hidden");
@@ -5951,7 +5965,7 @@ async function switchDirectlyToTeams() {
       await openTeamsUpgradeModal();
       return;
     }
-    const activeTheme = document.documentElement.dataset.theme || "obsidian";
+    const activeTheme = mapDesktopThemeForTeams(document.documentElement.dataset.theme);
     await invoke("connect_teams_workspace", { serverUrl: savedUrl, theme: activeTheme });
   } catch {
     if (el.quickTeamsBtn) el.quickTeamsBtn.disabled = false;
@@ -5972,11 +5986,20 @@ el.teamsBtn?.addEventListener("click", () => {
 });
 el.teamsClose?.addEventListener("click", () => el.teamsModal?.classList.add("hidden"));
 el.teamsCancel?.addEventListener("click", () => el.teamsModal?.classList.add("hidden"));
+el.teamsPresetCloud?.addEventListener("click", () => {
+  if (el.teamsUrlInput && DEFAULT_TEAMS_CLOUD_URL) el.teamsUrlInput.value = DEFAULT_TEAMS_CLOUD_URL;
+});
 el.teamsPresetLocal?.addEventListener("click", () => {
   if (el.teamsUrlInput) el.teamsUrlInput.value = "http://localhost:8080";
 });
 el.teamsPresetDev?.addEventListener("click", () => {
   if (el.teamsUrlInput) el.teamsUrlInput.value = "http://localhost:5173";
+});
+el.teamsUrlInput?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && el.teamsConnectBtn && !el.teamsConnectBtn.disabled) {
+    e.preventDefault();
+    el.teamsConnectBtn.click();
+  }
 });
 el.teamsConnectBtn?.addEventListener("click", async () => {
   const url = el.teamsUrlInput?.value.trim() || "";
@@ -5988,7 +6011,7 @@ el.teamsConnectBtn?.addEventListener("click", async () => {
     el.teamsError.textContent = "";
   }
   try {
-    const activeTheme = document.documentElement.dataset.theme || "obsidian";
+    const activeTheme = mapDesktopThemeForTeams(document.documentElement.dataset.theme);
     await invoke("connect_teams_workspace", { serverUrl: url, theme: activeTheme });
   } catch (err) {
     if (el.teamsError) {

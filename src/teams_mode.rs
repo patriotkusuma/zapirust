@@ -35,13 +35,24 @@ pub fn normalize_teams_server_url(raw: &str) -> Result<String, String> {
     Ok(parsed.as_str().trim_end_matches('/').to_string())
 }
 
+pub fn map_desktop_theme_to_teams(theme: Option<&str>) -> Option<String> {
+    let trimmed = theme?.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(match trimmed {
+        "obsidian" => "pure".to_string(),
+        other => other.to_string(),
+    })
+}
+
 pub fn build_desktop_teams_url(base: &str, theme: Option<&str>) -> Result<Url, String> {
     let mut parsed = Url::parse(base).map_err(|e| e.to_string())?;
     {
         let mut pairs = parsed.query_pairs_mut();
         pairs.append_pair("desktop", "1");
-        if let Some(t) = theme.map(str::trim).filter(|s| !s.is_empty()) {
-            pairs.append_pair("theme", t);
+        if let Some(t) = map_desktop_theme_to_teams(theme) {
+            pairs.append_pair("theme", &t);
         }
     }
     Ok(parsed)
@@ -172,6 +183,8 @@ mod tests {
         );
         let url = build_desktop_teams_url("http://localhost:8080", Some("rust")).unwrap();
         assert_eq!(url.as_str(), "http://localhost:8080/?desktop=1&theme=rust");
+        let obsidian_url = build_desktop_teams_url("http://localhost:8080", Some("obsidian")).unwrap();
+        assert_eq!(obsidian_url.as_str(), "http://localhost:8080/?desktop=1&theme=pure");
         let _ = std::fs::remove_dir_all(dir);
     }
 }
